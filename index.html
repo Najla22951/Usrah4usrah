@@ -961,11 +961,11 @@ function payMyPlan(id){
 }
 function donorDonModal(){
   const fams=visFams(),fOpt='<option value="">— بدون تحديد —</option>'+fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
-  openModal(`<h3>إضافة تبرع</h3><p class="muted sm" style="margin-bottom:12px">سجّل تبرعك هنا، ويصل للإدارة لتأكيده وإضافته لسجلك. كل الخانات اختيارية.</p>
+  openModal(`<h3>إضافة تبرع</h3><p class="muted sm" style="margin-bottom:12px">سجّل تبرعك هنا، فيُحسب في سجلك مباشرة ويصل للإدارة.</p>
   <form class="form" onsubmit="return saveDonorDon(event)">
     <div class="row2">${field('نوع التبرع',selectHtml('dtype',DTYPE,'money','onchange="this.form.querySelector(\'#ddOther\').hidden=this.value!==\'other\'"'))}${field('صدقة أو زكاة',selectHtml('kind',{'':'— لم يُحدد —',...KIND},''))}</div>
     <div id="ddOther" hidden>${field('اذكر نوع التبرع','<input name="otherType" class="inp" placeholder="مثال: كسوة، سلة غذائية، أجهزة">')}</div>
-    <div class="row2">${field('القيمة (ر.س)','<input name="amount" type="number" min="0" step="any" class="inp" placeholder="اختياري">')}${field('الأسرة المستفيدة',`<select name="familyId" class="inp">${fOpt}</select>`)}</div>
+    <div class="row2">${field('القيمة (ر.س)','<input name="amount" type="number" min="0" step="any" class="inp">')}${field('الأسرة المستفيدة',`<select name="familyId" class="inp">${fOpt}</select>`)}</div>
     ${field('تاريخ التبرع',cdate(`name="date" class="inp" max="${todayISO()}"`,todayISO()))}
     ${field('ملاحظات','<textarea name="notes" class="inp" rows="3" placeholder="مثال: حوّلت المبلغ اليوم، أو سلّمت الكسوة للأسرة مباشرة"></textarea>')}
     <button class="btn primary block">حفظ وإرسال للإدارة</button>
@@ -1035,7 +1035,7 @@ function renderStreak(){
   return `<button class="btn ghost sm" style="margin-bottom:10px" onclick="go(${back})">→ رجوع</button>
   <section class="hero"><div><span class="eyebrow">سلسلة صدقاتي</span><h2>🌱 ${k.today?'أحسنت! سجّلت صدقة اليوم':'ما صدقتك اليوم؟'}</h2><div class="greet-box"><p>${stkMot.split(' — ')[0]}</p>${stkMot.includes(' — ')?`<small>${stkMot.split(' — ').slice(1).join(' — ')}</small>`:''}</div></div></section>
   <div class="stk-top"><div class="stk-box fire"><b>🔥 ${num(k.cur)}</b><small>أيام متتالية${k.cur&&!k.today?' — سجّل اليوم لتستمر':''}</small></div><div class="stk-box"><b>${num(k.best)}</b><small>أطول سلسلة</small></div><div class="stk-box"><b>${num(k.month)}</b><small>يوم صدقة هذا الشهر</small></div></div>
-  <div class="card"><h3>سجّل صدقة ${stkDay===t?'اليوم':`يوم ${gDate(stkDay)}`}</h3><p class="muted sm">الصدقة ليست مالاً فقط — اختر ما قدّمته، وكل الخانات بعدها اختيارية.</p>
+  <div class="card"><h3>سجّل صدقة ${stkDay===t?'اليوم':`يوم ${gDate(stkDay)}`}</h3><p class="muted sm">الصدقة ليست مالاً فقط — اختر ما قدّمته.</p>
     <div class="sd-grid">${Object.entries(SDK).map(([key,[ic,l]])=>`<button type="button" class="sd-btn" onclick="dailyModal('${key}')"><span>${ic}</span>${l}</button>`).join('')}</div></div>
   <div class="card"><div class="cal-h"><button class="btn ghost sm" onclick="stkMove(-1)">→ السابق</button><div><b>${monthLabel(stkMonth).g}</b><small>${hm.join(' — ')}</small></div><button class="btn ghost sm" onclick="stkMove(1)"${stkMonth>=curMK()?' disabled':''}>التالي ←</button></div>
     <div class="cal">${cells}</div>
@@ -1059,9 +1059,9 @@ function dailyModal(key){
   openModal(`<h3>${ic} ${l}</h3>${h?`<div class="greet-box"><p>${h.split(' — ')[0]}</p>${h.includes(' — ')?`<small>${h.split(' — ').slice(1).join(' — ')}</small>`:''}</div>`:''}
   <form class="form" onsubmit="return saveDaily(event,'${key}')" style="margin-top:10px">
     ${key==='other'?field('ما الصدقة؟','<input name="title" class="inp" placeholder="مثال: زرت مريضاً، علّمت أحداً">'):''}
-    ${['riyal','money','food','water'].includes(key)?field('المبلغ أو القيمة (ر.س، اختياري)','<input name="amt" type="number" min="0" step="any" class="inp">'):''}
+    ${['riyal','money','food','water'].includes(key)?field('المبلغ أو القيمة (ر.س)','<input name="amt" type="number" min="0" step="any" class="inp">'):''}
     ${field('اليوم',cdate(`name="date" class="inp" max="${todayISO()}"`,stkDay||todayISO()))}
-    ${field('ملاحظة (اختياري)','<textarea name="note" class="inp" rows="2" placeholder="تُحفظ لك وحدك كتذكير"></textarea>')}
+    ${field('ملاحظة','<textarea name="note" class="inp" rows="2" placeholder="تُحفظ لك وحدك كتذكير"></textarea>')}
     <button class="btn primary block">حفظ ✓</button></form>`);
 }
 function saveDaily(e,key){
@@ -1138,7 +1138,7 @@ function needModal(fid,nid){
   openModal(`<h3>${nid?'تعديل احتياج':'إضافة احتياج'} — ${esc(f.name)}</h3>
   <form class="form" onsubmit="return saveNeed(event,'${fid}','${nid||''}')">
     ${field('عنوان الاحتياج',`<input name="title" class="inp" required placeholder="مثال: فاتورة الماء" value="${esc(n.title||'')}">`)}
-    <div class="row2">${field('البند',selectHtml('category',NEED_CATS,n.category,'onchange="needCatChg(this.form)"'))}<div id="needAmtWrap">${field('المبلغ المطلوب (ر.س) — اختياري',`<input name="amount" type="number" min="0" step="any" class="inp" placeholder="اتركه فارغاً للاحتياج العيني" value="${esc(n.amount||'')}"><small class="hint">للاحتياجات العينية مثل الكسوة والأثاث اترك المبلغ فارغاً</small>`)}</div></div>
+    <div class="row2">${field('البند',selectHtml('category',NEED_CATS,n.category,'onchange="needCatChg(this.form)"'))}<div id="needAmtWrap">${field('المبلغ المطلوب (ر.س)',`<input name="amount" type="number" min="0" step="any" class="inp" placeholder="اتركه فارغاً للاحتياج العيني" value="${esc(n.amount||'')}"><small class="hint">للاحتياجات العينية مثل الكسوة والأثاث اترك المبلغ فارغاً</small>`)}</div></div>
     <div id="clothesBox"${n.category==='clothes'?'':' hidden'}>
       <label class="check"><input type="checkbox" name="inKind" ${n.category!=='clothes'||n.inKind!==false?'checked':''} onchange="needCatChg(this.form)"> كسوة عينية (بدون مبلغ)</label>
       ${field('تفاصيل الكسوة والمقاسات المطلوبة',`<textarea name="sizes" class="inp" rows="4" placeholder="مثال:&#10;- ولد 8 سنوات: مقاس 8، حذاء 33&#10;- بنت 5 سنوات: مقاس 5-6، حذاء 28&#10;- الأم: مقاس L">${esc(n.sizes||'')}</textarea><small class="hint">اكتب لكل فرد العمر والمقاس ومقاس الحذاء إن وُجد</small>`)}
@@ -1479,7 +1479,7 @@ function ownerDonation(){
     <fieldset><legend>المتبرع</legend>
       ${segHtml('donorType',{existing:'كافل مسجل في التطبيق',new:'متبرع جديد'},S.donors.length?'existing':'new','onchange="donorTypeChg()"')}
       <div id="exDonor">${field('اختر المتبرع',`<select name="donorId" class="inp">${dOpt}</select>`)}</div>
-      <div id="newDonor" class="row2" hidden>${field('اسم المتبرع الجديد','<input name="newName" class="inp">')}${canManageUsers()?field('اسم الدخول (اختياري)','<input name="newCode" class="inp" dir="ltr" placeholder="اتركه فارغاً إن لم يرد حساباً">'):''}</div>
+      <div id="newDonor" class="row2" hidden>${field('اسم المتبرع الجديد','<input name="newName" class="inp">')}${canManageUsers()?field('اسم الدخول','<input name="newCode" class="inp" dir="ltr" placeholder="اتركه فارغاً إن لم يرد حساباً">'):''}</div>
     </fieldset>
     <fieldset><legend id="recvLegend">المبلغ المستلم من المتبرع</legend>
       <div class="row3">${field('المبلغ (ر.س)','<input name="amount" type="number" min="1" step="any" class="inp" required oninput="allocSummary();backChg()">','amtWrap')}
@@ -1488,7 +1488,7 @@ function ownerDonation(){
       <p class="muted sm">📅 لتسجيل تبرع سابق بأثر رجعي اختر تاريخه الفعلي، وينتقل تلقائياً لتواريخ التسليم.</p>
       <div id="backBox" class="fld" hidden><label class="check"><input type="checkbox" name="repeat" onchange="backChg()"> تبرع شهري منتظم: سجّله في كل شهر من هذا التاريخ حتى الشهر الحالي</label><small class="hint" id="backCnt"></small></div>
       <div class="row2" id="arrRow">${field('طريقة وصول المبلغ',selectHtml('arrival',METHOD))}${mediatorField('arrivalMediator','يوجد وسيط في استلام المبلغ')}</div>
-      <div id="attRow">${field('مرفق إيصال الحوالة (اختياري)',`<input type="file" name="attach" class="inp" accept="${ATT_ACCEPT}"><small class="hint">صورة أو ملف PDF — يظهر للإدارة وللمتبرع نفسه كتوثيق</small>`)}</div>
+      <div id="attRow">${field('مرفق إيصال الحوالة',`<input type="file" name="attach" class="inp" accept="${ATT_ACCEPT}"><small class="hint">صورة أو ملف PDF — يظهر للإدارة وللمتبرع نفسه كتوثيق</small>`)}</div>
     </fieldset>
     <fieldset id="moneyBenef"><legend>المستفيدون وتوزيع المبلغ</legend>
       <p class="muted sm">وزّع المبلغ على أسرة أو أكثر، واختر لكل أسرة احتياجها. ما لا توزعه الآن يبقى «متبقياً» توزعه لاحقاً من «الإحصائيات ← الصدقات التي وصلتني».</p>
@@ -1498,7 +1498,7 @@ function ownerDonation(){
     </fieldset>
     <fieldset id="kindBox" hidden><legend id="kindLegend">تفاصيل التبرع العيني</legend>
       <div id="otWrap" hidden>${field('اذكر نوع التبرع','<input name="otherType" class="inp" placeholder="مثال: ملابس، أجهزة كهربائية، سلال غذائية">')}${field('تفاصيل التبرع','<textarea name="otherDetails" class="inp" rows="3" placeholder="اكتب التفاصيل: ما هو التبرع، حالته، مقاساته أو محتوياته…"></textarea>')}</div>
-      <div class="row3">${field('الوصف','<input name="itemDesc" class="inp" placeholder="مثال: ذبيحة، ثلاجة، كنب">')}${field('الكمية','<input name="qty" type="number" min="1" value="1" class="inp">')}${field('القيمة التقديرية (ر.س، اختياري)','<input name="estValue" type="number" min="0" step="any" class="inp">')}</div>
+      <div class="row3">${field('الوصف','<input name="itemDesc" class="inp" placeholder="مثال: ذبيحة، ثلاجة، كنب">')}${field('الكمية','<input name="qty" type="number" min="1" value="1" class="inp">')}${field('القيمة التقديرية (ر.س)','<input name="estValue" type="number" min="0" step="any" class="inp">')}</div>
       <div class="fld"><label>الأسر المستفيدة من الأسر المسجلة</label>
         <div class="fam-checks">${visFams().map(f=>`<label class="check"><input type="checkbox" name="kindFam" value="${f.id}" onchange="kindCount()"> ${esc(f.name)}</label>`).join('')||'<span class="muted sm">لا توجد أسر مسجلة</span>'}</div>
         <button type="button" class="btn ghost sm" onclick="document.querySelectorAll('[name=kindFam]').forEach(c=>c.checked=true);kindCount()">تحديد الكل</button></div>
@@ -1638,9 +1638,9 @@ function planForm(d,p){
     ${field('نوع التبرع الدوري',segHtml('type',PTYPE,p.type,`onchange="this.form.querySelector('.p-other').hidden=this.value!=='other'"`))}
     <div class="p-other"${p.type==='other'?'':' hidden'}>${field('اذكر نوع التبرع',`<input name="otherText" class="inp" placeholder="مثال: سلة غذائية، رسوم دراسية" value="${esc(p.otherText||'')}">`)}</div>
     <div class="row3">${field('المبلغ لكل دفعة (ر.س)',`<input name="amount" type="number" min="1" step="any" class="inp" required value="${esc(p.amount||'')}">`)}${field('الدورية',selectHtml('freq',FREQ,p.freq))}${field('صدقة أو زكاة',selectHtml('kind',KIND,p.kind))}</div>
-    <div class="row3">${field('تاريخ أول دفعة',cdate('name="start" class="inp" required',p.start))}${field('تاريخ الانتهاء (اختياري)',cdate('name="end" class="inp"',p.end||''))}${field('طريقة وصول المبلغ',selectHtml('arrival',METHOD,p.arrival))}</div>
+    <div class="row3">${field('تاريخ أول دفعة',cdate('name="start" class="inp" required',p.start))}${field('تاريخ الانتهاء',cdate('name="end" class="inp"',p.end||''))}${field('طريقة وصول المبلغ',selectHtml('arrival',METHOD,p.arrival))}</div>
     <p class="muted sm">📅 يمكن أن يكون تاريخ أول دفعة سابقاً، فتظهر الدفعات الماضية كمستحقة لتأكيد استلامها.</p>
-    <div class="row2">${field('الأسرة المستفيدة',`<select name="familyId" class="inp" onchange="this.form.querySelector('.p-name').hidden=!!this.value">${fOpt}</select>`)}<div class="p-name"${p.familyId?' hidden':''}>${field('اسم المستفيد (اليتيم / الطالب) — اختياري',`<input name="beneficiaryName" class="inp" value="${esc(p.beneficiaryName||'')}">`)}</div></div>
+    <div class="row2">${field('الأسرة المستفيدة',`<select name="familyId" class="inp" onchange="this.form.querySelector('.p-name').hidden=!!this.value">${fOpt}</select>`)}<div class="p-name"${p.familyId?' hidden':''}>${field('اسم المستفيد (اليتيم / الطالب)',`<input name="beneficiaryName" class="inp" value="${esc(p.beneficiaryName||'')}">`)}</div></div>
     ${field('ملاحظات (تظهر للكافل)',`<input name="notes" class="inp" value="${esc(p.notes||'')}">`)}
     <button class="btn primary block">${p.id?'حفظ التعديل':'＋ إضافة التبرع الدوري'}</button>
   </form>`;
@@ -1719,7 +1719,7 @@ function addUserCard(role){
     <form class="form" onsubmit="return saveUser(event)" style="margin-top:10px">
       ${field('نوع الحساب',segHtml('role',{donor:'كافل',admin:'من الإدارة'},role,`onchange="this.form.querySelector('.donor-extra').hidden=this.value!=='donor'"`))}
       <div class="row2">${field('الاسم','<input name="name" class="inp" required>')}${field('اسم الدخول','<input name="code" class="inp" dir="ltr" required placeholder="مثال: Hind1395" autocomplete="off">')}</div>
-      <div class="row2 donor-extra"${role==='donor'?'':' hidden'}>${field('رقم التواصل (اختياري)','<input name="phone" class="inp" dir="ltr">')}${field('معلومات عن الكافل (اختياري)','<input name="notes" class="inp">')}</div>
+      <div class="row2 donor-extra"${role==='donor'?'':' hidden'}>${field('رقم التواصل','<input name="phone" class="inp" dir="ltr">')}${field('معلومات عن الكافل','<input name="notes" class="inp">')}</div>
       <button class="btn primary">＋ إضافة</button>
     </form></div>`;
 }
@@ -1743,7 +1743,7 @@ function adminModal(id){
   openModal(`<h3>تعديل بيانات عضو الإدارة</h3><form class="form" onsubmit="return saveAdminEdit(event,'${id}')">
     ${field('الاسم',`<input name="name" class="inp" required value="${esc(a.name)}">`)}
     ${field('اسم الدخول',`<input name="code" class="inp" dir="ltr" required value="${esc(a.code)}">`)}
-    ${field('لقب الترحيب (اختياري)',`<input name="greet" class="inp" placeholder="مثال: أم عبدالعزيز، أم الخير" value="${esc(a.greet||'')}"><small class="hint">إذا كُتب، يظهر أعلى الصفحة عند كل دخول مع دعاء أو آية أو حديث عن فضل الصدقة. لأكثر من لقب افصل بينها بـ «،»</small>`)}
+    ${field('لقب الترحيب',`<input name="greet" class="inp" placeholder="مثال: أم عبدالعزيز، أم الخير" value="${esc(a.greet||'')}"><small class="hint">إذا كُتب، يظهر أعلى الصفحة عند كل دخول مع دعاء أو آية أو حديث عن فضل الصدقة. لأكثر من لقب افصل بينها بـ «،»</small>`)}
     <button class="btn primary block">حفظ</button></form>`);
 }
 function saveAdminEdit(e,id){
@@ -1842,7 +1842,7 @@ function greetModal(id){
   const g=id?customGreets().find(x=>x.id===id):{aud:'all'};
   openModal(`<h3>${id?'تعديل عبارة':'إضافة عبارة ترحيب'}</h3><form class="form" onsubmit="return saveGreet(event,'${id||''}')">
     ${field('النص (حديث أو آية أو دعاء)',`<textarea name="text" class="inp" rows="3" required placeholder="مثال: قال ﷺ: «ما نقصت صدقةٌ من مال»">${esc(g.text||'')}</textarea>`)}
-    ${field('المصدر (اختياري)',`<input name="src" class="inp" placeholder="مثال: رواه مسلم، أو البقرة: 261" value="${esc(g.src||'')}">`)}
+    ${field('المصدر',`<input name="src" class="inp" placeholder="مثال: رواه مسلم، أو البقرة: 261" value="${esc(g.src||'')}">`)}
     ${field('تظهر لـ',segHtml('aud',GAUD,g.aud))}
     <button class="btn primary block">حفظ</button></form>`);
 }
@@ -1868,7 +1868,7 @@ function donorModal(id){
     ${canManageUsers()?field('اسم الدخول (اتركه فارغاً لإلغاء صلاحية الدخول)',`<input name="code" class="inp" dir="ltr" value="${esc(d.code||'')}">`):field('اسم الدخول',`<p dir="ltr" style="text-align:right;margin:0"><b>${esc(d.code||'—')}</b></p><small class="hint">🔒 تغييره من صلاحية ${managerNames()}</small>`)}
     ${field('رقم التواصل',`<input name="phone" class="inp" dir="ltr" value="${esc(d.phone||'')}">`)}
     ${field('معلومات عن الكافل',`<input name="notes" class="inp" value="${esc(d.notes||'')}">`)}
-    ${field('لقب الترحيب (اختياري)',`<input name="greet" class="inp" placeholder="مثال: أم عبدالعزيز، أم الخير" value="${esc(d.greet||'')}"><small class="hint">إذا كُتب، يظهر أعلى صفحته عند كل دخول مع دعاء أو آية أو حديث عن فضل الصدقة. لأكثر من لقب افصل بينها بـ «،»</small>`)}
+    ${field('لقب الترحيب',`<input name="greet" class="inp" placeholder="مثال: أم عبدالعزيز، أم الخير" value="${esc(d.greet||'')}"><small class="hint">إذا كُتب، يظهر أعلى صفحته عند كل دخول مع دعاء أو آية أو حديث عن فضل الصدقة. لأكثر من لقب افصل بينها بـ «،»</small>`)}
     <button class="btn primary block">حفظ</button></form>`);
 }
 function deleteDonor(id){const d=donorById(id);if(!d||!confirm(`حذف "${d.name}"؟`))return;S.donors=S.donors.filter(x=>x.id!==id);S.requests=S.requests.filter(r=>r.donorId!==id);save();render()}
@@ -1978,7 +1978,7 @@ function renderBlock(pk,b,ctx,ed){
   }else{
     const textTypes=['short','long','number','phone','email'];
     inner=`<div class="blk-q">${ed
-      ?`<input class="inp ed-label" value="${esc(b.label)}" placeholder="اكتب السؤال" ${up('label')}><input class="inp ed-help" value="${esc(b.help)}" placeholder="نص توضيحي أو النص المطلوب إدخاله (اختياري)" ${up('help')}>${OPT_TYPES.includes(b.type)?optEditor(pk,b):answerField(b,{record:null})}`
+      ?`<input class="inp ed-label" value="${esc(b.label)}" placeholder="اكتب السؤال" ${up('label')}><input class="inp ed-help" value="${esc(b.help)}" placeholder="نص توضيحي أو النص المطلوب إدخاله" ${up('help')}>${OPT_TYPES.includes(b.type)?optEditor(pk,b):answerField(b,{record:null})}`
       :`<label class="q-l">${esc(b.label||'سؤال بدون عنوان')}</label>${b.help&&!textTypes.includes(b.type)?`<small class="help">${esc(b.help)}</small>`:''}${answerField(b,ctx)}`}</div>`;
   }
   if(!ed&&!inner)return '';
