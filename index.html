@@ -1529,8 +1529,8 @@ const GREET_MSGS=[
 /* ألقاب ثابتة لحسابات بعينها (تُستخدم إن لم يُكتب لقب في بيانات الحساب) */
 const GREET_DEFAULTS={NORAH3312:'أم عبدالعزيز، أم الخير'};
 let greetIdx=null,greetName=null,greetOpen=null;
-function greetTitles(u){
-  const raw=(u&&(u.greet||GREET_DEFAULTS[(u.code||'').toUpperCase()]))||'';
+function greetTitles(u,fb){
+  const raw=(u&&(u.greet||GREET_DEFAULTS[(u.code||'').toUpperCase()]))||fb||'';
   return raw.split(/\s*[،,\/|]\s*|\s+أو\s+/).map(x=>x.trim()).filter(Boolean);
 }
 function pickNoRepeat(n,key){
@@ -1545,14 +1545,14 @@ function pickGreet(titles){
   const h=new Date().getHours(),opens=[h<12?'صباح الخير يا':'مساء الخير يا','حيّاكِ الله يا','أهلاً بالغالية','مرحباً بالغالية'];
   greetOpen=opens[Math.floor(Math.random()*opens.length)];
 }
-function greetData(u){
-  const t=greetTitles(u);if(!t.length)return null;
+function greetData(u,fb){
+  const t=greetTitles(u,fb);if(!t.length)return null;
   if(greetIdx==null||!t.includes(greetName))pickGreet(t);
   const [msg,src]=GREET_MSGS[greetIdx];
   return {head:`${greetOpen} ${greetName} ❤️`,box:`<div class="greet-box"><p>${msg}</p>${src?`<small>${src}</small>`:''}</div>`};
 }
 function greetLine(){
-  const g=greetData(meAdmin());if(!g)return '<span class="muted sm">لوحة تحكم الإدارة</span>';
+  const a=meAdmin(),g=greetData(a,a&&a.name);if(!g)return '<span class="muted sm">لوحة تحكم الإدارة</span>';
   return `<p class="greet">${esc(g.head)}</p>${g.box}`;
 }
 function donorModal(id){
