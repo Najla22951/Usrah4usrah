@@ -94,6 +94,18 @@ legend{font-weight:800;color:var(--pri-d);padding:0 6px}
 .two>.card{margin-bottom:0}
 .two{margin-bottom:16px}
 @media(max-width:860px){.two{grid-template-columns:1fr}}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px;align-items:stretch}
+.three>.card{margin-bottom:0;display:flex;flex-direction:column}
+.three .expl{color:var(--mut);font-size:.84rem;margin:-2px 0 12px;line-height:1.7}
+@media(max-width:1000px){.three{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.three{grid-template-columns:1fr}}
+.cal.mini{gap:4px;max-width:none}
+.cal.mini .wd{font-size:.68rem}
+.cal.mini .dy{border-radius:8px}.cal.mini .dy b{font-size:.82rem}.cal.mini .dy small{display:none}
+.cal.mini .dy.on::after{content:none}
+.stk-mini{display:flex;gap:8px;margin-bottom:10px}
+.stk-mini div{flex:1;background:var(--bg);border-radius:10px;padding:6px;text-align:center;font-size:.78rem;color:var(--mut)}
+.stk-mini b{display:block;font-size:1.25rem;color:var(--pri)}.stk-mini .f b{color:#ea580c}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 
 /* family cards */
@@ -799,9 +811,10 @@ function renderDonor(){
     ${kpi('أسر وصلتها صدقاتك',num(fams.length),'#ec4899')}
   </div>
   ${remindersCard(d)}
-  <div class="two">
-    <div class="card"><h3>💰 مبالغ تبرعاتك الشهرية</h3><p class="muted sm">مجموع تبرعاتك <b>المالية</b> التي سجّلتها الإدارة، لكل شهر خلال آخر 12 شهراً.</p>${barChart(months)}<p class="muted sm" style="margin-top:8px">🌱 صدقاتك اليومية بكل أنواعها (ابتسامة، كلمة طيبة، ريالات…) تجدها في <a href="#" onclick="go({name:'streak'});return false">سلسلة صدقاتي</a>.</p></div>
-    <div class="card"><h3>توزيع تبرعاتك حسب البند</h3>${donut(groupSum(my,x=>x.category||'none',x=>x.amount))}</div>
+  <div class="three">
+    <div class="card"><h3>🌱 سلسلة صدقاتي</h3><p class="expl"><b>أيام</b> صدقتك بكل أنواعها هذا الشهر: المعنوية (ابتسامة، كلمة طيبة، إماطة الأذى…) والمالية. اليوم الأخضر فيه صدقة، وكلما تتابعت الأيام طالت سلسلتك 🔥</p>${streakMini(d.id)}</div>
+    <div class="card"><h3>💰 مبالغ تبرعاتك الشهرية</h3><p class="expl">كم <b>تبرعت بالمال</b> في كل شهر خلال آخر 6 أشهر، من التبرعات التي سجّلتها الإدارة لك.</p>${barChart(months.slice(-6))}</div>
+    <div class="card"><h3>📊 توزيع تبرعاتك حسب البند</h3><p class="expl"><b>على ماذا صُرفت</b> تبرعاتك المالية: إيجار، مواد غذائية، كهرباء… ونسبة كل بند منها.</p>${donut(groupSum(my,x=>x.category||'none',x=>x.amount))}</div>
   </div>
   ${ik.length?`<div class="card"><h3>تبرعاتك العينية (لحم / أثاث / أخرى)</h3><div class="kpis" style="margin:8px 0 12px">${['meat','furniture','other'].map(t=>{const l=ik.filter(x=>x.type===t);return l.length?kpi(`${DTYPE_IC[t]} تبرعات ${DTYPE[t]}`,num(l.length),t==='meat'?'#dc2626':t==='other'?'#0ea5e9':'#7c3aed',`استفادت منها ${num(sum(l,x=>x.beneficiaries))} أسرة`):''}).join('')}</div>${inKindList(ik)}</div>`:''}
   ${Array.isArray(d.plans)&&d.plans.length?`<div class="card"><h3>تبرعاتك الدورية</h3><p class="muted sm">التزاماتك المنتظمة، وما وصل منها</p>${d.plans.map(p=>planCard(p,d,false)).join('')}</div>`:''}
@@ -967,6 +980,15 @@ function renderStreak(){
     <p class="muted sm" style="margin-top:8px">🟩 يوم فيه صدقة · الرقم الصغير اليوم الهجري · اضغط على أي يوم لعرض صدقاته أو إضافة صدقة له</p>
     <p class="need-d" style="margin-top:8px">💡 هنا تتابع <b>أيام</b> صدقتك بكل أنواعها، المعنوية والمالية، لتحافظ على عادتك اليومية. أما <b>مبالغ</b> تبرعاتك المالية فتجدها في «مبالغ تبرعاتك الشهرية» في ${isOwner()?'صفحة الكافل':`<a href="#" onclick="go({name:'donor'});return false">صفحتك الرئيسية</a>`}.</p></div>
   <div class="card"><h3>صدقات ${gDate(stkDay)} <small class="muted">— ${hDate(stkDay)}</small></h3>${dl.length?dl.map(item).join(''):'<p class="empty">لا توجد صدقات مسجلة لهذا اليوم</p>'}</div>`;
+}
+/* نسخة مصغّرة من السلسلة والتقويم للصفحة الأولى */
+function streakMini(uid){
+  const k=streakInfo(uid),t=todayISO(),mk=curMK(),[y,m]=mk.split('-').map(Number),nDays=new Date(y,m,0).getDate(),lead=(new Date(y,m-1,1).getDay()+1)%7;
+  let c=['س','ح','ن','ث','ر','خ','ج'].map(w=>`<div class="wd">${w}</div>`).join('')+'<div class="emp"></div>'.repeat(lead);
+  for(let d=1;d<=nDays;d++){const ds=mk+'-'+pad(d),fut=ds>t;c+=`<button type="button" class="dy${k.days[ds]?' on':''}${ds===t?' today':''}${fut?' fut':''}"${fut?' disabled':` onclick="stkMonth='${mk}';stkDay='${ds}';go({name:'streak'})"`} title="${gDate(ds)} — ${hDate(ds)}"><b>${d}</b></button>`}
+  return `<div class="stk-mini"><div class="f"><b>🔥 ${num(k.cur)}</b>أيام متتالية</div><div><b>${num(k.month)}</b>يوم هذا الشهر</div><div><b>${num(k.best)}</b>أطول سلسلة</div></div>
+    <div class="cal mini">${c}</div>
+    <button class="btn ${k.today?'soft':'primary'} block" onclick="stkDay=todayISO();stkMonth=curMK();go({name:'streak'})">${k.today?'✓ سجّلت صدقة اليوم — أضف أخرى':'🌱 سجّل صدقة اليوم'}</button>`;
 }
 function stkMove(n){stkMonth=keyFromIdx(mIdx(stkMonth)+n);if(stkMonth>curMK())stkMonth=curMK();render()}
 function dailyModal(key){
