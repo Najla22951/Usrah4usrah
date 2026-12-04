@@ -1005,7 +1005,7 @@ function renderOwner(tab){
     return head+tabs+(all?'<p class="muted sm" style="margin-bottom:10px">👥 هذه الصفحة تظهر للكفلاء أيضاً، وكل كفيل يجيب عن نفسه.</p>':'')+(area||'<div class="card"><p class="empty">لا يوجد محتوى بعد</p></div>');
   }
   const body={stats:ownerStats,families:ownerFamilies,donation:ownerDonation,donors:ownerDonors,accounts:ownerAccounts,requests:ownerRequests,settings:ownerSettings}[tab]||ownerStats;
-  return head+tabs+body()+(tab==='settings'?pagesCard():'')+blocksArea(pk,{record:'shared',canAnswer:true});
+  return head+tabs+body()+(tab==='settings'?greetsCard()+pagesCard():'')+blocksArea(pk,{record:'shared',canAnswer:true});
 }
 /* ---------- الصدقات التي وصلتني ---------- */
 /* الصدقة (receipt) = مبلغ استلمه عضو الإدارة، يُوزَّع على مستفيد أو أكثر.
@@ -1621,10 +1621,13 @@ function pickNoRepeat(n,key){
   try{localStorage.setItem(key,i)}catch(e){}
   return i;
 }
-function greetPool(u,own,titled){
+/* عبارات يضيفها صاحب صلاحية التحرير: للإدارة فقط أو للجميع */
+const customGreets=()=>Array.isArray(S.ui.blocks.__greets)?S.ui.blocks.__greets:[];
+function greetPool(u,own,titled,forAdmin){
+  const cu=customGreets().filter(g=>g.aud==='all'||(forAdmin&&g.aud==='admin')).map(g=>[esc(g.text),esc(g.src||'')]);
   const sp=GREET_SPECIAL[uCode(u,own)];
-  if(sp)return sp.map(t=>[t]).concat(GREET_NEUTRAL);
-  return titled?GREET_MSGS:GREET_NEUTRAL;
+  if(sp)return sp.map(t=>[t]).concat(GREET_NEUTRAL,cu);
+  return (titled?GREET_MSGS:GREET_NEUTRAL).concat(cu);
 }
 function pickGreet(titles,pool,key){
   greetMsg=pool[pickNoRepeat(pool.length,'usra_greet_last')];
@@ -1633,14 +1636,42 @@ function pickGreet(titles,pool,key){
   greetOpen=opens[Math.floor(Math.random()*opens.length)];greetKey=key;
 }
 /* يرجع دائماً عبارة (دعاء أو آية أو حديث)؛ والعنوان فقط لمن له لقب */
-function greetData(u,fb,own){
-  const t=greetTitles(u,fb,own),key=((u&&u.id)||'')+'|'+uCode(u,own);
-  if(greetMsg==null||greetKey!==key||(t.length&&!t.includes(greetName)))pickGreet(t,greetPool(u,own,t.length>0),key);
+function greetData(u,fb,own,forAdmin){
+  const t=greetTitles(u,fb,own),key=((u&&u.id)||'')+'|'+uCode(u,own)+'|'+(forAdmin?'a':'d');
+  if(greetMsg==null||greetKey!==key||(t.length&&!t.includes(greetName)))pickGreet(t,greetPool(u,own,t.length>0,forAdmin),key);
   const [msg,src]=greetMsg;
   return {head:t.length?`${greetOpen} ${greetName} ❤️`:'',box:`<div class="greet-box"><p>${msg}</p>${src?`<small>${src}</small>`:''}</div>`};
 }
+/* إدارة عبارات الترحيب (أحاديث، آيات، أدعية) — لصاحب صلاحية التحرير */
+const GAUD={admin:'للإدارة فقط',all:'للجميع (الإدارة والكفلاء)'};
+function greetsCard(){
+  if(!isEditor())return '';
+  const l=customGreets();
+  return `<div class="card"><h3>عبارات الترحيب</h3><p class="muted sm">أضف حديثاً أو آية أو دعاءً يظهر أعلى الصفحة عند الدخول، مع العبارات الموجودة. اختر لمن تظهر.</p>
+    ${l.length?l.map(g=>`<div class="need"><div class="need-h"><h4 style="font-weight:500">${esc(g.text)}</h4><span class="chip ${g.aud==='all'?'sev-low':'sev-medium'}">${GAUD[g.aud]||''}</span><button class="icon-btn" title="تعديل" onclick="greetModal('${g.id}')">✎</button><button class="icon-btn" title="حذف" onclick="deleteGreet('${g.id}')">🗑</button></div>${g.src?`<p class="muted sm">${esc(g.src)}</p>`:''}</div>`).join(''):'<p class="empty">لم تُضف عبارات بعد</p>'}
+    <button class="btn soft sm" onclick="greetModal()">＋ إضافة عبارة</button></div>`;
+}
+function greetModal(id){
+  const g=id?customGreets().find(x=>x.id===id):{aud:'all'};
+  openModal(`<h3>${id?'تعديل عبارة':'إضافة عبارة ترحيب'}</h3><form class="form" onsubmit="return saveGreet(event,'${id||''}')">
+    ${field('النص (حديث أو آية أو دعاء)',`<textarea name="text" class="inp" rows="3" required placeholder="مثال: قال ﷺ: «ما نقصت صدقةٌ من مال»">${esc(g.text||'')}</textarea>`)}
+    ${field('المصدر (اختياري)',`<input name="src" class="inp" placeholder="مثال: رواه مسلم، أو البقرة: 261" value="${esc(g.src||'')}">`)}
+    ${field('تظهر لـ',segHtml('aud',GAUD,g.aud))}
+    <button class="btn primary block">حفظ</button></form>`);
+}
+function saveGreet(e,id){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),text=(v.text||'').trim();if(!text)return false;
+  const l=customGreets().slice(),data={text,src:(v.src||'').trim(),aud:v.aud==='admin'?'admin':'all'};
+  if(id){const i=l.findIndex(x=>x.id===id);if(i>=0)l[i]={...l[i],...data}}else l.push({id:uid('g'),...data});
+  S.ui.blocks.__greets=l;greetMsg=null;save();closeModal();toast('تم حفظ العبارة ✓');render();return false;
+}
+function deleteGreet(id){
+  if(!confirm('حذف هذه العبارة؟'))return;
+  const l=customGreets().filter(x=>x.id!==id);if(l.length)S.ui.blocks.__greets=l;else delete S.ui.blocks.__greets;
+  greetMsg=null;save();render();
+}
 function greetLine(){
-  const a=meAdmin(),g=greetData(a,a&&a.name,true);
+  const a=meAdmin(),g=greetData(a,a&&a.name,true,true);
   return `${g.head?`<p class="greet">${esc(g.head)}</p>`:''}${g.box}`;
 }
 function donorModal(id){
