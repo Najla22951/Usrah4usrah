@@ -809,13 +809,14 @@ function renderDonor(){
   const gd=greetData(d,'',!isOwner());
   return `${isOwner()?`<div class="preview-banner"><span>👁 تعرض صفحة <b>${esc(d.name)}</b> كما يراها</span><button class="btn ghost sm" onclick="go({name:'owner',tab:'donors'})">رجوع للوحة الإدارة</button></div>`:''}
   <section class="hero"><div><span class="eyebrow">${esc(pageName('donor'))}${titleEdit('donor')}</span>${gd.head?`<h2>${esc(gd.head)}</h2>`:`<h2>أهلاً ${esc(d.name)}</h2>`}${gd.box}<p class="muted">هذا ملخص صدقاتك وأين وصلت.</p></div>
-    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':`<button class="btn soft" onclick="go({name:'streak'})">🌱 سلسلة صدقاتي${streakInfo(d.id).cur?` 🔥 ${num(streakInfo(d.id).cur)}`:''}</button><button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>`}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myPlansCard(d)+myReportsCard(d)}
+    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':`<button class="btn soft" onclick="go({name:'streak'})">🌱 سلسلة صدقاتي${streakInfo(d.id).cur?` 🔥 ${num(streakInfo(d.id).cur)}`:''}</button><button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>`}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myPlansCard(d)}
   <div class="kpis">
     ${kpi('إجمالي ما تصدقت به',money(sum(my,x=>x.amount)),'#0f766e')}
     ${kpi('هذا الشهر',money(sum(my.filter(x=>x.date.startsWith(cm)),x=>x.amount)),'#f59e0b',monthLabel(cm).h)}
     ${kpi('عدد التبرعات',num(my.length),'#6366f1')}
     ${kpi('أسر وصلتها صدقاتك',num(fams.length),'#ec4899')}
   </div>
+  ${isOwner()?'':myReportsCard(d)}
   ${remindersCard(d)}
   <div class="three">
     <div class="card"><h3>🌱 سلسلة صدقاتي</h3><p class="expl"><b>أيام</b> صدقتك بكل أنواعها هذا الشهر: المعنوية (ابتسامة، كلمة طيبة، إماطة الأذى…) والمالية. اليوم الأخضر فيه صدقة، وكلما تتابعت الأيام طالت سلسلتك 🔥</p>${streakMini(d.id)}</div>
