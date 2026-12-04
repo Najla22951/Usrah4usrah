@@ -800,7 +800,7 @@ function renderDonor(){
   </div>
   ${remindersCard(d)}
   <div class="two">
-    <div class="card"><h3>السجل الشهري</h3><p class="muted sm">كم تصدقت في كل شهر خلال آخر 12 شهراً</p>${barChart(months)}</div>
+    <div class="card"><h3>💰 مبالغ تبرعاتك الشهرية</h3><p class="muted sm">مجموع تبرعاتك <b>المالية</b> التي سجّلتها الإدارة، لكل شهر خلال آخر 12 شهراً.</p>${barChart(months)}<p class="muted sm" style="margin-top:8px">🌱 صدقاتك اليومية بكل أنواعها (ابتسامة، كلمة طيبة، ريالات…) تجدها في <a href="#" onclick="go({name:'streak'});return false">سلسلة صدقاتي</a>.</p></div>
     <div class="card"><h3>توزيع تبرعاتك حسب البند</h3>${donut(groupSum(my,x=>x.category||'none',x=>x.amount))}</div>
   </div>
   ${ik.length?`<div class="card"><h3>تبرعاتك العينية (لحم / أثاث / أخرى)</h3><div class="kpis" style="margin:8px 0 12px">${['meat','furniture','other'].map(t=>{const l=ik.filter(x=>x.type===t);return l.length?kpi(`${DTYPE_IC[t]} تبرعات ${DTYPE[t]}`,num(l.length),t==='meat'?'#dc2626':t==='other'?'#0ea5e9':'#7c3aed',`استفادت منها ${num(sum(l,x=>x.beneficiaries))} أسرة`):''}).join('')}</div>${inKindList(ik)}</div>`:''}
@@ -964,7 +964,8 @@ function renderStreak(){
     <div class="sd-grid">${Object.entries(SDK).map(([key,[ic,l]])=>`<button type="button" class="sd-btn" onclick="dailyModal('${key}')"><span>${ic}</span>${l}</button>`).join('')}</div></div>
   <div class="card"><div class="cal-h"><button class="btn ghost sm" onclick="stkMove(-1)">→ السابق</button><div><b>${monthLabel(stkMonth).g}</b><small>${hm.join(' — ')}</small></div><button class="btn ghost sm" onclick="stkMove(1)"${stkMonth>=curMK()?' disabled':''}>التالي ←</button></div>
     <div class="cal">${cells}</div>
-    <p class="muted sm" style="margin-top:8px">🟩 يوم فيه صدقة · الرقم الصغير اليوم الهجري · اضغط على أي يوم لعرض صدقاته أو إضافة صدقة له</p></div>
+    <p class="muted sm" style="margin-top:8px">🟩 يوم فيه صدقة · الرقم الصغير اليوم الهجري · اضغط على أي يوم لعرض صدقاته أو إضافة صدقة له</p>
+    <p class="need-d" style="margin-top:8px">💡 هنا تتابع <b>أيام</b> صدقتك بكل أنواعها، المعنوية والمالية، لتحافظ على عادتك اليومية. أما <b>مبالغ</b> تبرعاتك المالية فتجدها في «مبالغ تبرعاتك الشهرية» في ${isOwner()?'صفحة الكافل':`<a href="#" onclick="go({name:'donor'});return false">صفحتك الرئيسية</a>`}.</p></div>
   <div class="card"><h3>صدقات ${gDate(stkDay)} <small class="muted">— ${hDate(stkDay)}</small></h3>${dl.length?dl.map(item).join(''):'<p class="empty">لا توجد صدقات مسجلة لهذا اليوم</p>'}</div>`;
 }
 function stkMove(n){stkMonth=keyFromIdx(mIdx(stkMonth)+n);if(stkMonth>curMK())stkMonth=curMK();render()}
