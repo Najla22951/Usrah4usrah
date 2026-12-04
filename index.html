@@ -270,6 +270,29 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 /* زر الوضع الليلي/النهاري */
 .theme-btn{border:0;background:#f1f5f9;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;flex:none;line-height:1;color:var(--ink)}
 .theme-btn:hover{background:var(--pri-l)}
+/* سلسلة الصدقات والتقويم */
+.stk-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stk-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:center}
+.stk-box b{display:block;font-size:2rem;line-height:1.2;color:var(--pri)}
+.stk-box.fire b{color:#ea580c}
+.stk-box small{color:var(--mut);font-size:.85rem}
+.sd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.sd-btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:.9rem;transition:.15s}
+.sd-btn span{font-size:1.6rem}
+.sd-btn:hover{border-color:var(--pri);background:var(--pri-l)}
+.cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cal-h div{text-align:center}.cal-h small{display:block;color:var(--mut);font-size:.8rem}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:560px;margin:0 auto}
+.cal .wd{text-align:center;font-size:.78rem;color:var(--mut);font-weight:700}
+.cal .dy{position:relative;aspect-ratio:1;border-radius:12px;border:1px solid var(--line);background:var(--card);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);padding:0}
+.cal .dy b{font-size:1rem}.cal .dy small{font-size:.66rem;color:var(--mut)}
+.cal .dy.on{background:#16a34a;border-color:#16a34a;color:#fff}.cal .dy.on small{color:#dcfce7}
+.cal .dy.on::after{content:'✓';position:absolute;top:2px;left:5px;font-size:.7rem;font-weight:800}
+.cal .dy.today{outline:2px solid var(--pri);outline-offset:1px}
+.cal .dy.fut{opacity:.45;cursor:default}
+.cal .dy.sel{box-shadow:0 0 0 3px #f59e0b}
+.cal .emp{visibility:hidden}
+@media(max-width:560px){.stk-box b{font-size:1.5rem}.cal{gap:3px}.cal .dy small{display:none}}
 .login-wrap{position:relative}
 .login-wrap>.theme-btn{position:absolute;top:16px;left:16px;background:var(--card);border:1px solid var(--line)}
 
@@ -602,7 +625,7 @@ const remList=l=>`<ul class="rem">${l.map(r=>`<li class="rem-${r.lvl}"${r.fid?` 
 function remindersCard(d){
   const l=remindersFor(d);
   return `<div class="card"><h3>🔔 تنبيهاتك${l.length?` <span class="chip sev-medium">${num(l.length)}</span>`:''}</h3>${l.length?remList(l):'<p class="muted sm">لا توجد تنبيهات الآن.</p>'}
-  <p class="rem-foot">📝 لا تنسَ تسجيل كل صدقة تقدّمها: أبلغ الإدارة بالمبلغ والتاريخ والأسرة لتُسجَّل وتظهر في سجلك.</p></div>`;
+  <p class="rem-foot">🌱 «كلُّ معروفٍ صدقة» — ابتسامة، كلمة طيبة، أو حتى ريال. ${(()=>{const k=streakInfo(d.id);return k.cur?`سلسلتك الآن 🔥 ${daysAr(k.cur)}${k.today?'، بارك الله فيك':'، سجّل صدقة اليوم لتستمر'}`:'ابدأ سلسلة صدقاتك اليوم'})()} <a href="#" onclick="go({name:'streak'});return false">سلسلة صدقاتي ←</a></p></div>`;
 }
 /* تنبيهات الإدارة: إيجارات تستحق هذا الشهر، وتبرعات دورية موعدها خلال 5 أيام */
 function adminReminders(){
@@ -710,7 +733,7 @@ function render(){
   persist();
   let h;
   if(view.name==='login')h=renderLogin();
-  else h=header()+'<main class="container">'+(view.name==='donor'?renderDonor():view.name==='cpage'?renderCPage(view.id):view.name==='family'?renderFamily(view.id):renderOwner(view.tab||'stats'))+'</main>';
+  else h=header()+'<main class="container">'+(view.name==='donor'?renderDonor():view.name==='streak'?renderStreak():view.name==='cpage'?renderCPage(view.id):view.name==='family'?renderFamily(view.id):renderOwner(view.tab||'stats'))+'</main>';
   $('app').innerHTML=h;
   if(view.name==='owner'&&view.tab==='donation')initDonationForm();
 }
@@ -744,7 +767,7 @@ function header(){
     <div class="who">${isOwner()
       ?`${isEditor()?`<button class="btn ${editMode?'primary':'ghost'} sm" onclick="toggleEdit()" title="تحرير محتوى الصفحات">${editMode?'✓ إنهاء التحرير':'✎ تحرير'}</button>`:''}<button class="bell" onclick="go({name:'owner',tab:'requests'})" title="طلبات المعلومات" aria-label="طلبات المعلومات">🔔${unread?`<span class="badge">${unread}</span>`:''}</button><span class="pill">${esc(meAdmin().name)} · الإدارة</span>`
       :`<span class="pill">${esc(me().name)}</span>`}
-      ${cloudOn()?'<span id="syncSt" class="sync ok" aria-live="polite">✓ محفوظ</span>':''}${themeBtn()}<button class="btn ghost sm" onclick="logout()">خروج</button></div>
+      ${cloudOn()?'<span id="syncSt" class="sync ok" aria-live="polite">✓ محفوظ</span>':''}<button class="theme-btn" onclick="go({name:'streak'})" title="سلسلة صدقاتي" aria-label="سلسلة صدقاتي">🌱</button>${themeBtn()}<button class="btn ghost sm" onclick="logout()">خروج</button></div>
   </div></header>`;
 }
 /* الوضع الليلي/النهاري */
@@ -768,7 +791,7 @@ function renderDonor(){
   const gd=greetData(d,'',!isOwner());
   return `${isOwner()?`<div class="preview-banner"><span>👁 تعرض صفحة <b>${esc(d.name)}</b> كما يراها</span><button class="btn ghost sm" onclick="go({name:'owner',tab:'donors'})">رجوع للوحة الإدارة</button></div>`:''}
   <section class="hero"><div><span class="eyebrow">${esc(pageName('donor'))}${titleEdit('donor')}</span>${gd.head?`<h2>${esc(gd.head)}</h2>`:`<h2>أهلاً ${esc(d.name)}</h2>`}${gd.box}<p class="muted">هذا ملخص صدقاتك وأين وصلت.</p></div>
-    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':'<button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>'}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myReportsCard(d)}
+    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':`<button class="btn soft" onclick="go({name:'streak'})">🌱 سلسلة صدقاتي${streakInfo(d.id).cur?` 🔥 ${num(streakInfo(d.id).cur)}`:''}</button><button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>`}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myReportsCard(d)}
   <div class="kpis">
     ${kpi('إجمالي ما تصدقت به',money(sum(my,x=>x.amount)),'#0f766e')}
     ${kpi('هذا الشهر',money(sum(my.filter(x=>x.date.startsWith(cm)),x=>x.amount)),'#f59e0b',monthLabel(cm).h)}
@@ -887,6 +910,85 @@ function myReportsCard(d){
   if(!l.length)return '';
   return `<div class="card"><h3>تبرعات أضفتها</h3><p class="muted sm">بعد تأكيد الإدارة تظهر في سجل تبرعاتك وإحصائياتك.</p>${l.map(r=>{const f=famById(r.familyId);return `<div class="need"><div class="need-h"><h4>${donDesc(r.don||{})}</h4><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تم التأكيد ✓':'بانتظار تأكيد الإدارة'}</span></div><p class="sm muted">${r.don&&r.don.date?`${gDate(r.don.date)} — ${hDate(r.don.date)}`:''}${f?` · ${esc(f.name)}`:''}</p>${r.text?`<div class="need-d">${esc(r.text)}</div>`:''}</div>`}).join('')}</div>`;
 }
+/* ================= سلسلة صدقاتي والتقويم =================
+   كل صدقة (مالية أو معنوية) تُحفظ كسجل خاص بصاحبها، ويظهر يومها باللون الأخضر في التقويم */
+const SDK={
+  smile:['😊','ابتسامة','قال ﷺ: «تبسّمك في وجه أخيك لك صدقة» — رواه الترمذي'],
+  word:['💬','كلمة طيبة','قال ﷺ: «والكلمة الطيبة صدقة» — متفق عليه'],
+  niyya:['🤲','نية صدقة','قال ﷺ: «إنما الأعمال بالنيات» — نويتَ ولم تتم؟ لك أجر نيتك'],
+  riyal:['🪙','صدقة بريالات','قال ﷺ: «اتقوا النار ولو بشقّ تمرة» — متفق عليه'],
+  food:['🍲','صدقة بباقي طعام','﴿وَيُطْعِمُونَ الطَّعَامَ عَلَىٰ حُبِّهِ﴾ — الإنسان: 8'],
+  harm:['🛣️','إزالة الأذى عن الطريق','قال ﷺ: «وتُميط الأذى عن الطريق صدقة» — متفق عليه'],
+  water:['💧','سقيا ماء','قال ﷺ: «أفضل الصدقة سقي الماء» — رواه أحمد'],
+  help:['🤝','إعانة أو مساعدة','قال ﷺ: «وتُعين الرجل في دابته فتحمله عليها… صدقة» — متفق عليه'],
+  dhikr:['📿','تسبيح وذكر','قال ﷺ: «كل تسبيحة صدقة، وكل تحميدة صدقة» — رواه مسلم'],
+  money:['💰','صدقة مالية',''],
+  other:['✨','صدقة أخرى','قال ﷺ: «كل معروف صدقة» — رواه البخاري']
+};
+const STK_MOT=Object.values(SDK).map(x=>x[2]).filter(Boolean);
+const myUid=()=>sess?(sess.role==='donor'?sess.donorId:sess.adminId):'';
+const dailyOf=uid=>S.requests.filter(r=>r.rtype==='daily'&&r.donorId===uid);
+function sadaqaDays(uid){
+  const m={};const add=(day,o)=>{if(day)(m[day]||(m[day]=[])).push(o)};
+  dailyOf(uid).forEach(r=>add(r.date,{r}));
+  S.donations.filter(x=>x.donorId===uid).forEach(x=>add(x.date,{x}));
+  return m;
+}
+function streakInfo(uid){
+  const days=sadaqaDays(uid),t=todayISO(),has=d=>!!days[d];
+  let cur=0,start=has(t)?t:has(addDays(t,-1))?addDays(t,-1):null;
+  if(start){let d=start;while(has(d)){cur++;d=addDays(d,-1)}}
+  const keys=Object.keys(days).sort();let best=0,run=0,prev=null;
+  keys.forEach(k=>{run=prev&&addDays(prev,1)===k?run+1:1;best=Math.max(best,run);prev=k});
+  const mk=curMK();
+  return{cur,best,today:has(t),month:keys.filter(k=>k.startsWith(mk)).length,total:keys.length,days};
+}
+let stkMonth=null,stkDay=null,stkMot=null;
+function renderStreak(){
+  const uid=myUid(),k=streakInfo(uid),t=todayISO();
+  if(!stkMonth)stkMonth=curMK();if(!stkDay)stkDay=t;if(!stkMot)stkMot=STK_MOT[Math.floor(Math.random()*STK_MOT.length)];
+  const back=isOwner()?"{name:'owner',tab:'stats'}":"{name:'donor'}";
+  const [y,m]=stkMonth.split('-').map(Number),first=new Date(y,m-1,1),nDays=new Date(y,m,0).getDate(),lead=(first.getDay()+1)%7;
+  const hm=[...new Set([1,15,nDays].map(d=>{const p=hParts(stkMonth+'-'+pad(d));return H_MONTHS[p.m-1]+' '+p.y}))];
+  const WD=['سبت','أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة'];
+  let cells=WD.map(w=>`<div class="wd">${w}</div>`).join('')+'<div class="emp"></div>'.repeat(lead);
+  for(let d=1;d<=nDays;d++){const ds=stkMonth+'-'+pad(d),on=!!k.days[ds],fut=ds>t;
+    cells+=`<button type="button" class="dy${on?' on':''}${ds===t?' today':''}${fut?' fut':''}${ds===stkDay?' sel':''}"${fut?' disabled':` onclick="stkDay='${ds}';render()"`} title="${gDate(ds)} — ${hDate(ds)}"><b>${d}</b><small>${hParts(ds).d}</small></button>`}
+  const dl=k.days[stkDay]||[];
+  const item=o=>o.r?`<div class="need"><div class="need-h"><h4>${(SDK[o.r.dk]||SDK.other)[0]} ${esc(o.r.dk==='other'&&o.r.text?o.r.text:(SDK[o.r.dk]||SDK.other)[1])}${o.r.amt?` · ${money(o.r.amt)}`:''}</h4><button class="icon-btn" title="حذف" onclick="deleteDaily('${o.r.id}')">🗑</button></div>${o.r.text&&o.r.dk!=='other'?`<div class="need-d">${esc(o.r.text)}</div>`:''}</div>`
+    :`<div class="need"><div class="need-h"><h4>💰 تبرع مسجّل · ${money(o.x.amount||0)}</h4><span class="chip sev-low">سجّلته الإدارة</span></div></div>`;
+  return `<button class="btn ghost sm" style="margin-bottom:10px" onclick="go(${back})">→ رجوع</button>
+  <section class="hero"><div><span class="eyebrow">سلسلة صدقاتي</span><h2>🌱 ${k.today?'أحسنت! سجّلت صدقة اليوم':'ما صدقتك اليوم؟'}</h2><div class="greet-box"><p>${stkMot.split(' — ')[0]}</p>${stkMot.includes(' — ')?`<small>${stkMot.split(' — ').slice(1).join(' — ')}</small>`:''}</div></div></section>
+  <div class="stk-top"><div class="stk-box fire"><b>🔥 ${num(k.cur)}</b><small>أيام متتالية${k.cur&&!k.today?' — سجّل اليوم لتستمر':''}</small></div><div class="stk-box"><b>${num(k.best)}</b><small>أطول سلسلة</small></div><div class="stk-box"><b>${num(k.month)}</b><small>يوم صدقة هذا الشهر</small></div></div>
+  <div class="card"><h3>سجّل صدقة ${stkDay===t?'اليوم':`يوم ${gDate(stkDay)}`}</h3><p class="muted sm">الصدقة ليست مالاً فقط — اختر ما قدّمته، وكل الخانات بعدها اختيارية.</p>
+    <div class="sd-grid">${Object.entries(SDK).map(([key,[ic,l]])=>`<button type="button" class="sd-btn" onclick="dailyModal('${key}')"><span>${ic}</span>${l}</button>`).join('')}</div></div>
+  <div class="card"><div class="cal-h"><button class="btn ghost sm" onclick="stkMove(-1)">→ السابق</button><div><b>${monthLabel(stkMonth).g}</b><small>${hm.join(' — ')}</small></div><button class="btn ghost sm" onclick="stkMove(1)"${stkMonth>=curMK()?' disabled':''}>التالي ←</button></div>
+    <div class="cal">${cells}</div>
+    <p class="muted sm" style="margin-top:8px">🟩 يوم فيه صدقة · الرقم الصغير اليوم الهجري · اضغط على أي يوم لعرض صدقاته أو إضافة صدقة له</p></div>
+  <div class="card"><h3>صدقات ${gDate(stkDay)} <small class="muted">— ${hDate(stkDay)}</small></h3>${dl.length?dl.map(item).join(''):'<p class="empty">لا توجد صدقات مسجلة لهذا اليوم</p>'}</div>`;
+}
+function stkMove(n){stkMonth=keyFromIdx(mIdx(stkMonth)+n);if(stkMonth>curMK())stkMonth=curMK();render()}
+function dailyModal(key){
+  const [ic,l,h]=SDK[key];
+  if(key==='money'&&!isOwner()){donorDonModal();return}
+  openModal(`<h3>${ic} ${l}</h3>${h?`<div class="greet-box"><p>${h.split(' — ')[0]}</p>${h.includes(' — ')?`<small>${h.split(' — ').slice(1).join(' — ')}</small>`:''}</div>`:''}
+  <form class="form" onsubmit="return saveDaily(event,'${key}')" style="margin-top:10px">
+    ${key==='other'?field('ما الصدقة؟','<input name="title" class="inp" placeholder="مثال: زرت مريضاً، علّمت أحداً">'):''}
+    ${['riyal','money','food','water'].includes(key)?field('المبلغ أو القيمة (ر.س، اختياري)','<input name="amt" type="number" min="0" step="any" class="inp">'):''}
+    ${field('اليوم',cdate(`name="date" class="inp" max="${todayISO()}"`,stkDay||todayISO()))}
+    ${field('ملاحظة (اختياري)','<textarea name="note" class="inp" rows="2" placeholder="تُحفظ لك وحدك كتذكير"></textarea>')}
+    <button class="btn primary block">حفظ ✓</button></form>`);
+}
+function saveDaily(e,key){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),who=myUid();if(!who)return false;
+  const day=v.date&&v.date<=todayISO()?v.date:todayISO();
+  const text=key==='other'?[(v.title||'').trim(),(v.note||'').trim()].filter(Boolean).join(' — '):(v.note||'').trim();
+  S.requests.push({id:uid('r'),rtype:'daily',dk:key,donorId:who,familyId:'',text,amt:+v.amt||0,pref:'',date:day,done:true,read:true});
+  const now=streakInfo(who);stkDay=day;stkMonth=day.slice(0,7);
+  save();closeModal();render();
+  toast(day===todayISO()&&now.cur>1?`تقبّل الله منك 🌱 سلسلتك ${daysAr(now.cur)} 🔥`:'تقبّل الله منك 🌱');return false;
+}
+function deleteDaily(id){if(!confirm('حذف هذه الصدقة من سجلك؟'))return;S.requests=S.requests.filter(r=>r.id!==id);save();render()}
 function sendRequest(e,fid){
   e.preventDefault();const d=me();if(!d)return false;
   if(S.requests.some(r=>!r.rtype&&r.donorId===d.id&&r.familyId===fid)){render();return false}
@@ -1686,7 +1788,7 @@ function donorModal(id){
 }
 function deleteDonor(id){const d=donorById(id);if(!d||!confirm(`حذف "${d.name}"؟`))return;S.donors=S.donors.filter(x=>x.id!==id);S.requests=S.requests.filter(r=>r.donorId!==id);save();render()}
 function ownerRequests(){
-  const list=S.requests.slice().sort((a,b)=>(a.done-b.done)||b.date.localeCompare(a.date));
+  const list=S.requests.filter(r=>r.rtype!=='daily').sort((a,b)=>(a.done-b.done)||b.date.localeCompare(a.date));
   if(!list.length)return `<div class="card"><p class="empty">لا توجد طلبات معلومات بعد. تظهر هنا طلبات الكفلاء الراغبين بالتبرع لأسرة جديدة.</p></div>`;
   return `<div class="card">${list.map(r=>{const d=donorById(r.donorId),f=famById(r.familyId);if(r.rtype==='donation')return donReqHtml(r,d,f);return `<div class="rq${r.done?'':' new'}">
     <div class="rq-h"><div><b>${esc(d?d.name:'كفيل محذوف')}</b> <span class="muted">يسأل عن أسرة</span> <b>${esc(f?f.name:famMissing)}</b></div><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تمت المعالجة ✓':'بانتظار المعالجة'}</span></div>
@@ -1952,7 +2054,7 @@ function heatRow(months){
 function usageInfo(d){
   const ev=S.activity.filter(e=>e.d===d.id),c=t=>ev.filter(e=>e.t===t).length,logins=ev.filter(e=>e.t==='login');
   return{ev,logins:d.loginCount||logins.length,last:d.lastLogin||(logins.length?logins[logins.length-1].at:''),first:d.firstLogin||(logins.length?logins[0].at:''),
-    l30:logins.filter(e=>daysSince(e.at)<=30).length,families:c('family'),browse:c('browse'),answers:c('answer'),requests:S.requests.filter(r=>r.donorId===d.id).length};
+    l30:logins.filter(e=>daysSince(e.at)<=30).length,families:c('family'),browse:c('browse'),answers:c('answer'),requests:S.requests.filter(r=>r.rtype!=='daily'&&r.donorId===d.id).length};
 }
 let accFilter='all';
 function ownerAccounts(){
