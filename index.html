@@ -628,7 +628,7 @@ function planAlerts(d,within){
 function remindersFor(d){
   const out=[],cm=curMK(),left=daysLeftInMonth();
   S.families.filter(f=>f.sponsorId===d.id).forEach(f=>{const a=rentAlert(f);if(a)out.push(a)});
-  out.push(...planAlerts(d,5));
+  out.push(...planAlerts(d,5),...myPlanAlerts(d.id,5));
   if(left<=5){const has=S.donations.some(x=>x.donorId===d.id&&x.date.startsWith(cm));
     out.push(has?{ic:'🤲',lvl:'low',t:'تقبّل الله صدقتك لهذا الشهر',s:`باقي ${daysAr(left)} على نهاية الشهر`}:{ic:'🤲',lvl:'medium',t:'تذكير بصدقة هذا الشهر',s:left?`باقي ${daysAr(left)} على نهاية الشهر`:'اليوم آخر يوم في الشهر'})}
   return out;
@@ -803,7 +803,7 @@ function renderDonor(){
   const gd=greetData(d,'',!isOwner());
   return `${isOwner()?`<div class="preview-banner"><span>👁 تعرض صفحة <b>${esc(d.name)}</b> كما يراها</span><button class="btn ghost sm" onclick="go({name:'owner',tab:'donors'})">رجوع للوحة الإدارة</button></div>`:''}
   <section class="hero"><div><span class="eyebrow">${esc(pageName('donor'))}${titleEdit('donor')}</span>${gd.head?`<h2>${esc(gd.head)}</h2>`:`<h2>أهلاً ${esc(d.name)}</h2>`}${gd.box}<p class="muted">هذا ملخص صدقاتك وأين وصلت.</p></div>
-    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':`<button class="btn soft" onclick="go({name:'streak'})">🌱 سلسلة صدقاتي${streakInfo(d.id).cur?` 🔥 ${num(streakInfo(d.id).cur)}`:''}</button><button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>`}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myReportsCard(d)}
+    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':`<button class="btn soft" onclick="go({name:'streak'})">🌱 سلسلة صدقاتي${streakInfo(d.id).cur?` 🔥 ${num(streakInfo(d.id).cur)}`:''}</button><button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>`}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myPlansCard(d)+myReportsCard(d)}
   <div class="kpis">
     ${kpi('إجمالي ما تصدقت به',money(sum(my,x=>x.amount)),'#0f766e')}
     ${kpi('هذا الشهر',money(sum(my.filter(x=>x.date.startsWith(cm)),x=>x.amount)),'#f59e0b',monthLabel(cm).h)}
@@ -905,6 +905,59 @@ function selfDons(uid){
   return S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don&&(r.don.type||'money')==='money').map(r=>({
     id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:'',otherText:'',
     amount:+r.don.amount||0,delivered:+r.don.amount||0,date:r.don.date||r.date,kind:r.don.kind||'',arrival:'',deliveryMethod:'',notes:r.text||''}));
+}
+/* ===== صدقات الكافل الدورية (يضيفها بنفسه، أكثر من واحدة، ولا شيء إلزامي) ===== */
+const myPlans=uid=>S.requests.filter(r=>r.rtype==='plan'&&r.donorId===uid);
+function myPlanDue(r){
+  const p=r.plan||{};if(!p.start||p.active===false)return '';
+  const paid=r.paid||[],from=addDays(todayISO(),-31),fut=iso(new Date(Date.now()+400*864e5));
+  return planDates({freq:p.freq||'m1',start:p.start,end:p.end||''},fut).find(dt=>dt>=from&&!paid.includes(dt))||'';
+}
+const dueTxt=nx=>{const n=daysTo(nx);return `${gDate(nx)} — ${hDate(nx)}${n<0?` (متأخرة ${daysAr(-n)})`:n===0?' (اليوم)':n===1?' (غداً)':n===2?' (بعد يومين)':` (بعد ${daysAr(n)})`}`};
+const myPlanTitle=p=>esc(p.title||'صدقة دورية');
+const myPlanBenef=p=>{const f=p.familyId&&famById(p.familyId);return f?esc(f.name):p.benef?esc(p.benef):''};
+function myPlanAlerts(uid,within){
+  return myPlans(uid).map(r=>{const nx=myPlanDue(r);if(!nx)return null;const n=daysTo(nx);if(n>within)return null;const p=r.plan;
+    return{ic:'🔁',lvl:n<=1?'high':'medium',t:`${myPlanTitle(p)}${p.amount?`: ${money(p.amount)}`:''}${myPlanBenef(p)?` لـ ${myPlanBenef(p)}`:''}`,s:`موعدها ${dueTxt(nx)}`}}).filter(Boolean);
+}
+function myPlansCard(d){
+  const l=myPlans(d.id);
+  return `<div class="card"><div class="card-h"><h3>🔁 صدقاتي الدورية</h3><button class="btn soft sm" onclick="myPlanModal()">＋ إضافة صدقة دورية</button></div>
+    <p class="muted sm">صدقات تتكرر (شهرياً أو سنوياً…) تحدد قيمتها ومستفيدها وموعدها، فنذكّرك بها قبل موعدها. اضغط «✓ أدّيتها» عند دفعها لتُحسب في سجلك.</p>
+    ${l.length?l.map(r=>{const p=r.plan||{},nx=myPlanDue(r),b=myPlanBenef(p);return `<div class="need"><div class="need-h"><h4>🔁 ${myPlanTitle(p)}${p.amount?` · ${money(p.amount)}`:''}</h4>${p.freq?`<span class="tag">${FREQ[p.freq]||''}</span>`:''}
+      <button class="icon-btn" title="تعديل" onclick="myPlanModal('${r.id}')">✎</button><button class="icon-btn" title="حذف" onclick="deleteMyPlan('${r.id}')">🗑</button></div>
+      <p class="sm">${b?`<span class="muted">المستفيد:</span> <b>${b}</b> · `:''}${nx?`<span class="muted">الموعد القادم:</span> <b style="color:${daysTo(nx)<0?'var(--bad)':'inherit'}">${dueTxt(nx)}</b>`:'<span class="muted">لم يُحدد موعد</span>'}</p>
+      ${p.notes?`<div class="need-d">${esc(p.notes)}</div>`:''}
+      ${nx?`<button class="btn primary sm" style="margin-top:8px" onclick="payMyPlan('${r.id}')">✓ أدّيتها</button>`:''}${(r.paid||[]).length?` <span class="muted sm">أدّيتها ${num(r.paid.length)} مرة</span>`:''}</div>`}).join(''):'<p class="empty">لا توجد صدقات دورية بعد</p>'}</div>`;
+}
+function myPlanModal(id){
+  const r=id?S.requests.find(x=>x.id===id):null,p=(r&&r.plan)||{freq:'m1'};
+  const fl=visFams().map(f=>`<option value="${esc(f.name)}"></option>`).join('');
+  openModal(`<h3>${id?'تعديل صدقة دورية':'إضافة صدقة دورية'}</h3>
+  <form class="form" onsubmit="return saveMyPlan(event,'${id||''}')">
+    ${field('اسم الصدقة',`<input name="title" class="inp" value="${esc(p.title||'')}">`)}
+    <div class="row2">${field('القيمة (ر.س)',`<input name="amount" type="number" min="0" step="any" class="inp" value="${esc(p.amount||'')}">`)}${field('التكرار',selectHtml('freq',FREQ,p.freq||'m1'))}</div>
+    ${field('اسم المستفيد',`<input name="benef" class="inp" list="myPlanFams" value="${esc(myPlanBenef(p)?(p.familyId&&famById(p.familyId)?famById(p.familyId).name:p.benef):'')}"><datalist id="myPlanFams">${fl}</datalist>`)}
+    <div class="row2">${field('موعد الاستحقاق',cdate('name="start" class="inp"',p.start||''))}${field('تاريخ الانتهاء',cdate('name="end" class="inp"',p.end||''))}</div>
+    ${field('ملاحظات',`<textarea name="notes" class="inp" rows="3">${esc(p.notes||'')}</textarea>`)}
+    <button class="btn primary block">حفظ</button></form>`);
+}
+function saveMyPlan(e,id){
+  e.preventDefault();const who=myUid();if(!who)return false;const v=Object.fromEntries(new FormData(e.target));
+  const bn=(v.benef||'').trim(),f=bn&&visFams().find(x=>x.name.trim()===bn);
+  const plan={title:(v.title||'').trim(),amount:+v.amount||0,freq:FREQ[v.freq]?v.freq:'m1',benef:f?'':bn,familyId:f?f.id:'',start:v.start||'',end:v.end&&(!v.start||v.end>=v.start)?v.end:'',notes:(v.notes||'').trim()};
+  const r=id&&S.requests.find(x=>x.id===id);
+  if(r)r.plan=plan;else S.requests.push({id:uid('r'),rtype:'plan',donorId:who,familyId:plan.familyId,text:'',pref:'',date:todayISO(),done:true,read:true,plan,paid:[]});
+  save();closeModal();toast('تم حفظ الصدقة الدورية ✓');render();return false;
+}
+function deleteMyPlan(id){if(!confirm('حذف هذه الصدقة الدورية؟'))return;S.requests=S.requests.filter(r=>r.id!==id);save();render()}
+/* «أدّيتها»: تُسجَّل كتبرع أضافه الكافل (يُحسب فوراً) ويُعلَّم الموعد مدفوعاً */
+function payMyPlan(id){
+  const r=S.requests.find(x=>x.id===id),who=myUid();if(!r||!who)return;const p=r.plan||{},nx=myPlanDue(r);if(!nx)return;
+  r.paid=[...(r.paid||[]),nx];
+  S.requests.push({id:uid('r'),rtype:'donation',donorId:who,familyId:p.familyId||'',text:`صدقة دورية: ${p.title||''}${p.benef?` — ${p.benef}`:''}`.trim(),pref:'',date:todayISO(),done:false,read:false,
+    don:{type:'money',otherType:'',amount:+p.amount||0,kind:'',date:todayISO()}});
+  save();render();toast('تقبّل الله منك 🌱');
 }
 function donorDonModal(){
   const fams=visFams(),fOpt='<option value="">— بدون تحديد —</option>'+fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
@@ -1820,7 +1873,7 @@ function donorModal(id){
 }
 function deleteDonor(id){const d=donorById(id);if(!d||!confirm(`حذف "${d.name}"؟`))return;S.donors=S.donors.filter(x=>x.id!==id);S.requests=S.requests.filter(r=>r.donorId!==id);save();render()}
 function ownerRequests(){
-  const list=S.requests.filter(r=>r.rtype!=='daily').sort((a,b)=>(a.done-b.done)||b.date.localeCompare(a.date));
+  const list=S.requests.filter(r=>!r.rtype||r.rtype==='donation').sort((a,b)=>(a.done-b.done)||b.date.localeCompare(a.date));
   if(!list.length)return `<div class="card"><p class="empty">لا توجد طلبات معلومات بعد. تظهر هنا طلبات الكفلاء الراغبين بالتبرع لأسرة جديدة.</p></div>`;
   return `<div class="card">${list.map(r=>{const d=donorById(r.donorId),f=famById(r.familyId);if(r.rtype==='donation')return donReqHtml(r,d,f);return `<div class="rq${r.done?'':' new'}">
     <div class="rq-h"><div><b>${esc(d?d.name:'كفيل محذوف')}</b> <span class="muted">يسأل عن أسرة</span> <b>${esc(f?f.name:famMissing)}</b></div><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تمت المعالجة ✓':'بانتظار المعالجة'}</span></div>
@@ -2086,7 +2139,7 @@ function heatRow(months){
 function usageInfo(d){
   const ev=S.activity.filter(e=>e.d===d.id),c=t=>ev.filter(e=>e.t===t).length,logins=ev.filter(e=>e.t==='login');
   return{ev,logins:d.loginCount||logins.length,last:d.lastLogin||(logins.length?logins[logins.length-1].at:''),first:d.firstLogin||(logins.length?logins[0].at:''),
-    l30:logins.filter(e=>daysSince(e.at)<=30).length,families:c('family'),browse:c('browse'),answers:c('answer'),requests:S.requests.filter(r=>r.rtype!=='daily'&&r.donorId===d.id).length};
+    l30:logins.filter(e=>daysSince(e.at)<=30).length,families:c('family'),browse:c('browse'),answers:c('answer'),requests:S.requests.filter(r=>(!r.rtype||r.rtype==='donation')&&r.donorId===d.id).length};
 }
 let accFilter='all';
 function ownerAccounts(){
