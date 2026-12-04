@@ -723,7 +723,7 @@ function donationTable(list,o={}){
     return `<tr><td>${dateBoth(x.date)}</td>${o.showDonor?`<td>${esc(d?d.name:'—')}</td>`:''}
     <td>${x.familyId?(f?esc(f.name):famMissing):x.beneficiaryName?`${esc(x.beneficiaryName)}<small>مستفيد غير مسجل</small>`:'<span class="muted">لم يُخصص بعد</span>'}</td>
     <td>${catLabel(x)}</td>
-    <td><span class="amt">${money(x.amount)}</span>${del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
+    <td><span class="amt">${money(x.amount)}</span>${x.self?'<small>✍️ أضفته أنت</small>':del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
     <td>${KIND[x.kind]||'—'}</td>
     <td>${METHOD[x.arrival]||'—'}${x.arrivalMediator?`<small>وسيط: ${esc(x.arrivalMediator)}</small>`:''}${o.showDonor&&x.receivedBy?`<small>استلمها: ${esc((adminById(x.receivedBy)||{}).name||'—')}</small>`:''}${x.attach?`<small>${attachBtn(x.attach)}</small>`:''}</td>
     <td>${x.familyId||x.beneficiaryName?(DELIV[x.deliveryMethod]||'—'):'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td>
@@ -796,7 +796,7 @@ function renderDonor(){
   const d=isOwner()?donorById(view.asDonor):me(),cm=curMK();
   if(!d)return '<p class="empty">الكفيل غير موجود</p>';
   const cpages=S.ui.pages.filter(p=>p.audience==='all');
-  const allMine=S.donations.filter(x=>x.donorId===d.id).sort(byDateDesc);
+  const allMine=S.donations.filter(x=>x.donorId===d.id).concat(selfDons(d.id)).sort(byDateDesc);
   const my=allMine.filter(isM),ik=allMine.filter(x=>!isM(x));
   const fams=[...new Set([...my.map(x=>x.familyId),...ik.flatMap(kindFamIds)].filter(id=>id&&famById(id)))];
   const months=lastMonths(12).map(k=>({k,v:sum(my.filter(x=>x.date.startsWith(k)),x=>x.amount)}));
@@ -898,6 +898,14 @@ function requestCard(f,d){
     </form></div>`;
 }
 /* ===== الكافل يضيف تبرعاً بنفسه: يصل للإدارة لتأكيده وتسجيله — لا حقول إلزامية ===== */
+/* تبرعات أضافها الكافل بنفسه ولم تسجّلها الإدارة بعد: تُحسب فوراً في سجله وإحصائياته وسلسلته
+   (لا تدخل في إحصائيات الإدارة ولا تغطية الأسر إلا بعد تسجيلها) */
+const selfPending=r=>r.rtype==='donation'&&!r.reg&&(!r.done||r.reg===false);
+function selfDons(uid){
+  return S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don&&(r.don.type||'money')==='money').map(r=>({
+    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:'',otherText:'',
+    amount:+r.don.amount||0,delivered:+r.don.amount||0,date:r.don.date||r.date,kind:r.don.kind||'',arrival:'',deliveryMethod:'',notes:r.text||''}));
+}
 function donorDonModal(){
   const fams=visFams(),fOpt='<option value="">— بدون تحديد —</option>'+fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
   openModal(`<h3>إضافة تبرع</h3><p class="muted sm" style="margin-bottom:12px">سجّل تبرعك هنا، ويصل للإدارة لتأكيده وإضافته لسجلك. كل الخانات اختيارية.</p>
@@ -921,7 +929,7 @@ const donDesc=x=>{const t=x.type==='other'&&x.otherType?esc(x.otherType):(DTYPE[
 function myReportsCard(d){
   const l=S.requests.filter(r=>r.rtype==='donation'&&r.donorId===d.id).sort((a,b)=>b.date.localeCompare(a.date));
   if(!l.length)return '';
-  return `<div class="card"><h3>تبرعات أضفتها</h3><p class="muted sm">بعد تأكيد الإدارة تظهر في سجل تبرعاتك وإحصائياتك.</p>${l.map(r=>{const f=famById(r.familyId);return `<div class="need"><div class="need-h"><h4>${donDesc(r.don||{})}</h4><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تم التأكيد ✓':'بانتظار تأكيد الإدارة'}</span></div><p class="sm muted">${r.don&&r.don.date?`${gDate(r.don.date)} — ${hDate(r.don.date)}`:''}${f?` · ${esc(f.name)}`:''}</p>${r.text?`<div class="need-d">${esc(r.text)}</div>`:''}</div>`}).join('')}</div>`;
+  return `<div class="card"><h3>تبرعات أضفتها</h3><p class="muted sm">تُحسب مباشرة في سجلك وإحصائياتك وسلسلة صدقاتك، وتصل للإدارة لتسجيلها للأسرة.</p>${l.map(r=>{const f=famById(r.familyId);return `<div class="need"><div class="need-h"><h4>${donDesc(r.don||{})}</h4><span class="chip sev-low">${r.reg?'✓ سجّلته الإدارة':'✓ محسوب في سجلك'}</span></div><p class="sm muted">${r.don&&r.don.date?`${gDate(r.don.date)} — ${hDate(r.don.date)}`:''}${f?` · ${esc(f.name)}`:''}</p>${r.text?`<div class="need-d">${esc(r.text)}</div>`:''}</div>`}).join('')}</div>`;
 }
 /* ================= سلسلة صدقاتي والتقويم =================
    كل صدقة (مالية أو معنوية) تُحفظ كسجل خاص بصاحبها، ويظهر يومها باللون الأخضر في التقويم */
@@ -944,6 +952,7 @@ const dailyOf=uid=>S.requests.filter(r=>r.rtype==='daily'&&r.donorId===uid);
 function sadaqaDays(uid){
   const m={};const add=(day,o)=>{if(day)(m[day]||(m[day]=[])).push(o)};
   dailyOf(uid).forEach(r=>add(r.date,{r}));
+  S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don).forEach(r=>add(r.don.date||r.date,{x:{amount:+r.don.amount||0,self:true}}));
   S.donations.filter(x=>x.donorId===uid).forEach(x=>add(x.date,{x}));
   return m;
 }
@@ -969,7 +978,7 @@ function renderStreak(){
     cells+=`<button type="button" class="dy${on?' on':''}${ds===t?' today':''}${fut?' fut':''}${ds===stkDay?' sel':''}"${fut?' disabled':` onclick="stkDay='${ds}';render()"`} title="${gDate(ds)} — ${hDate(ds)}"><b>${d}</b><small>${hParts(ds).d}</small></button>`}
   const dl=k.days[stkDay]||[];
   const item=o=>o.r?`<div class="need"><div class="need-h"><h4>${(SDK[o.r.dk]||SDK.other)[0]} ${esc(o.r.dk==='other'&&o.r.text?o.r.text:(SDK[o.r.dk]||SDK.other)[1])}${o.r.amt?` · ${money(o.r.amt)}`:''}</h4><button class="icon-btn" title="حذف" onclick="deleteDaily('${o.r.id}')">🗑</button></div>${o.r.text&&o.r.dk!=='other'?`<div class="need-d">${esc(o.r.text)}</div>`:''}</div>`
-    :`<div class="need"><div class="need-h"><h4>💰 تبرع مسجّل · ${money(o.x.amount||0)}</h4><span class="chip sev-low">سجّلته الإدارة</span></div></div>`;
+    :`<div class="need"><div class="need-h"><h4>💰 تبرع · ${money(o.x.amount||0)}</h4><span class="chip sev-low">${o.x.self?'أضفته أنت':'سجّلته الإدارة'}</span></div></div>`;
   return `<button class="btn ghost sm" style="margin-bottom:10px" onclick="go(${back})">→ رجوع</button>
   <section class="hero"><div><span class="eyebrow">سلسلة صدقاتي</span><h2>🌱 ${k.today?'أحسنت! سجّلت صدقة اليوم':'ما صدقتك اليوم؟'}</h2><div class="greet-box"><p>${stkMot.split(' — ')[0]}</p>${stkMot.includes(' — ')?`<small>${stkMot.split(' — ').slice(1).join(' — ')}</small>`:''}</div></div></section>
   <div class="stk-top"><div class="stk-box fire"><b>🔥 ${num(k.cur)}</b><small>أيام متتالية${k.cur&&!k.today?' — سجّل اليوم لتستمر':''}</small></div><div class="stk-box"><b>${num(k.best)}</b><small>أطول سلسلة</small></div><div class="stk-box"><b>${num(k.month)}</b><small>يوم صدقة هذا الشهر</small></div></div>
@@ -1483,7 +1492,7 @@ function initDonationForm(){
   fm.dataset.req=p.reqId||'';allocSummary();kindCount();
 }
 /* عند تسجيل تبرع أضافه الكافل: يُعلَّم طلبه «تم التسجيل» */
-function doneReq(fm){const r=fm.dataset.req&&S.requests.find(x=>x.id===fm.dataset.req);if(r){r.done=true;r.read=true}}
+function doneReq(fm){const r=fm.dataset.req&&S.requests.find(x=>x.id===fm.dataset.req);if(r){r.done=true;r.read=true;r.reg=true}}
 function typeChg(){
   const fm=$('donForm'),t=fm.dtype.value,m=t==='money';
   $('amtWrap').hidden=!m;fm.amount.required=m;
@@ -1830,7 +1839,7 @@ function donReqHtml(r,d,f){
     <div class="actions" style="margin-top:8px">${r.done?`<button class="btn ghost sm" onclick="toggleReq('${r.id}')">إعادة فتح</button>`:`<button class="btn soft sm" onclick='go({name:"owner",tab:"donation",prefill:${esc(JSON.stringify(pre))}})'>تسجيله في التبرعات</button><button class="btn ghost sm" onclick="toggleReq('${r.id}')">تمت المعالجة</button>`}</div>
   </div>`;
 }
-function toggleReq(id){const r=S.requests.find(x=>x.id===id);r.done=!r.done;save();render()}
+function toggleReq(id){const r=S.requests.find(x=>x.id===id);r.done=!r.done;if(r.rtype==='donation'&&!r.reg)r.reg=false;save();render()}
 function ownerSettings(){
   const cur=meAdmin();
   return `<div class="card"><h3>أعضاء الإدارة</h3><p class="muted sm">يدخل أعضاء الإدارة من خانة اسم الدخول نفسها في صفحة الدخول. إضافة الكفلاء وأعضاء الإدارة وإنشاء أسماء الدخول من صلاحية: <b>${managerNames()}</b>.</p>
