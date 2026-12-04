@@ -344,12 +344,14 @@ html[data-theme="dark"] .chip.zk-yes{background:rgba(34,197,94,.2);color:#86efac
 /* ================= ثوابت ================= */
 const KEY='usra_takful_v1', SKEY='usra_takful_session';
 const STATUS={widow:'أرملة',divorced:'مطلقة',abandoned:'مهجورة',married:'متزوجة',other:'أسرة محتاجة',custom:'أخرى'};
-const CATS={rent:'إيجار',food:'مواد غذائية',electricity:'كهرباء',water:'ماء',medical:'علاج',education:'تعليم',clothes:'ملابس',orphan:'كفالة يتيم',quran:'عضوية تحفيظ القرآن',other:'أخرى'};
+const CATS={rent:'إيجار',food:'مواد غذائية',electricity:'كهرباء',water:'ماء',medical:'علاج',education:'تعليم',clothes:'كسوة',orphan:'كفالة يتيم',quran:'عضوية تحفيظ القرآن',other:'أخرى'};
 const NEED_CATS=Object.fromEntries(Object.entries(CATS).filter(([k])=>!['rent','orphan','quran'].includes(k)));
 const CAT_COLORS={rent:'#0f766e',food:'#f59e0b',electricity:'#6366f1',water:'#0ea5e9',medical:'#ef4444',education:'#8b5cf6',clothes:'#ec4899',orphan:'#14b8a6',quran:'#16a34a',other:'#64748b',none:'#94a3b8'};
 const SEV={high:'عالية',medium:'متوسطة',low:'منخفضة'};
 const KIND={sadaqa:'صدقة',zakat:'زكاة'};
 const METHOD={transfer:'حوالة',cash:'نقد'};
+/* طرق التسليم للأسرة: تشمل كوبون المشتريات (للمواد الغذائية وغيرها) */
+const DELIV={...METHOD,coupon:'كوبون مشتريات'};
 const PERIOD={1:'شهري',3:'كل 3 شهور',6:'كل 6 شهور'};
 const PREF={transfer:'حوالة',cash:'نقد',owner:'أترك الاختيار للإدارة'};
 const DTYPE={money:'مال',meat:'لحم',furniture:'أثاث',other:'أخرى'};
@@ -501,7 +503,7 @@ async function doSync(){
     setSyncState('error');toast('تعذر الحفظ، تحقق من الاتصال. ستُعاد المحاولة تلقائياً');setTimeout(()=>{if(dirty)queueSync()},5000);
   }finally{syncing=false;if(syncAgain){syncAgain=false;queueSync()}}
 }
-function clearToken(){cloudToken=null;try{localStorage.removeItem(TKEY)}catch(e){}}
+function clearToken(){cloudToken=null;try{localStorage.removeItem(TKEY);localStorage.removeItem(LCODE)}catch(e){}}
 function cloudExpired(){clearToken();cloudReady=false;sess=null;S=normalize({},true);snap={};closeModal();toast('انتهت الجلسة، سجّل الدخول من جديد');go({name:'login'})}
 function loadingScreen(msg,retry){$('app').innerHTML=`<div class="login-wrap"><div class="login-card"><div class="logo">${LOGO}</div><h1>أسرة تكفل أسرة</h1><p class="muted">${msg}</p>${retry?'<button class="btn primary block" onclick="cloudBoot()">إعادة المحاولة</button>':''}</div></div>`}
 async function cloudBoot(){
@@ -516,7 +518,7 @@ async function cloudLogin(code){
   try{
     const r=await rpc('login',{p_username:code});
     if(!r||!r.ok){err.textContent='اسم الدخول غير مسجل. تواصل مع الإدارة لإضافتك.';return}
-    cloudToken=r.token;try{localStorage.setItem(TKEY,r.token)}catch(e){}
+    cloudToken=r.token;try{localStorage.setItem(TKEY,r.token);localStorage.setItem(LCODE,code)}catch(e){}
     await loadState(false);
     go(sess.role==='admin'?{name:'owner',tab:'stats'}:{name:'donor'});
   }catch(e){err.textContent=e.code==='too_many_attempts'?'محاولات كثيرة خاطئة. حاول بعد 15 دقيقة.':'تعذر الاتصال بالخادم. تحقق من الإنترنت.'}
@@ -689,7 +691,7 @@ function donationTable(list,o={}){
     <td><span class="amt">${money(x.amount)}</span>${del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
     <td>${KIND[x.kind]||'—'}</td>
     <td>${METHOD[x.arrival]||'—'}${x.arrivalMediator?`<small>وسيط: ${esc(x.arrivalMediator)}</small>`:''}${o.showDonor&&x.receivedBy?`<small>استلمها: ${esc((adminById(x.receivedBy)||{}).name||'—')}</small>`:''}${x.attach?`<small>${attachBtn(x.attach)}</small>`:''}</td>
-    <td>${x.familyId||x.beneficiaryName?(METHOD[x.deliveryMethod]||'—'):'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td>
+    <td>${x.familyId||x.beneficiaryName?(DELIV[x.deliveryMethod]||'—'):'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td>
     ${o.del?`<td><button class="icon-btn" title="حذف" onclick="deleteDonation('${x.id}')">🗑</button></td>`:''}</tr>`}).join('')}
   </tbody></table></div>`;
 }
@@ -733,7 +735,7 @@ function loginDonor(e){e.preventDefault();const c=e.target.code.value.trim();
   if(a){sess={role:'admin',adminId:a.id};go({name:'owner',tab:'stats'});return false}const d=c&&S.donors.find(x=>x.code&&x.code.toUpperCase()===c.toUpperCase());if(!d){$('loginErr').textContent='اسم الدخول غير مسجل. تواصل مع الإدارة لإضافتك.';return false}const st=nowStamp();d.loginCount=(d.loginCount||0)+1;d.lastLogin=st;if(!d.firstLogin)d.firstLogin=st;logEvent(d.id,'login');sess={role:'donor',donorId:d.id};go({name:'donor'});return false}
 function logout(){
   if(cloudOn()){if(cloudToken)rpc('logout',{p_token:cloudToken}).catch(()=>{});clearToken();cloudReady=false;S=normalize({},true);snap={};dirty=false}
-  sess=null;greetIdx=null;setEditMode(false);go({name:'login'});
+  sess=null;greetMsg=null;setEditMode(false);go({name:'login'});
 }
 function header(){
   const unread=S.requests.filter(r=>!r.read).length;
@@ -763,10 +765,10 @@ function renderDonor(){
   const my=allMine.filter(isM),ik=allMine.filter(x=>!isM(x));
   const fams=[...new Set([...my.map(x=>x.familyId),...ik.flatMap(kindFamIds)].filter(id=>id&&famById(id)))];
   const months=lastMonths(12).map(k=>({k,v:sum(my.filter(x=>x.date.startsWith(k)),x=>x.amount)}));
-  const gd=greetData(d);
+  const gd=greetData(d,'',!isOwner());
   return `${isOwner()?`<div class="preview-banner"><span>👁 تعرض صفحة <b>${esc(d.name)}</b> كما يراها</span><button class="btn ghost sm" onclick="go({name:'owner',tab:'donors'})">رجوع للوحة الإدارة</button></div>`:''}
-  <section class="hero"><div><span class="eyebrow">${esc(pageName('donor'))}${titleEdit('donor')}</span>${gd?`<h2>${esc(gd.head)}</h2>${gd.box}<p class="muted">هذا ملخص صدقاتكِ وأين وصلت.</p>`:`<h2>أهلاً ${esc(d.name)}</h2><p class="muted">هذا ملخص صدقاتك وأين وصلت. جزاك الله خيراً.</p>`}</div>
-    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>
+  <section class="hero"><div><span class="eyebrow">${esc(pageName('donor'))}${titleEdit('donor')}</span>${gd.head?`<h2>${esc(gd.head)}</h2>`:`<h2>أهلاً ${esc(d.name)}</h2>`}${gd.box}<p class="muted">هذا ملخص صدقاتك وأين وصلت.</p></div>
+    <div class="actions">${cpages.map(p=>`<button class="btn soft" onclick="${isOwner()?`go({name:'owner',tab:'page:${p.id}'})`:`logEvent(sess.donorId,'page','${p.id}');go({name:'cpage',id:'${p.id}'})`}">${esc(p.name)}</button>`).join('')}${isOwner()?'':'<button class="btn soft" onclick="donorDonModal()">＋ إضافة تبرع</button>'}<button class="btn primary" onclick="browseFamilies()">تصفح جميع الأسر المحتاجة</button></div></section>${isOwner()?'':myReportsCard(d)}
   <div class="kpis">
     ${kpi('إجمالي ما تصدقت به',money(sum(my,x=>x.amount)),'#0f766e')}
     ${kpi('هذا الشهر',money(sum(my.filter(x=>x.date.startsWith(cm)),x=>x.amount)),'#f59e0b',monthLabel(cm).h)}
@@ -833,6 +835,8 @@ function renderFamily(id){
     ${f.needs.length?f.needs.map(n=>{const rc=needReceived(n),p=n.amount?Math.min(100,rc/n.amount*100):100;return `<div class="need"><div class="need-h"><h4>${esc(n.title)}</h4><span class="chip cat">${CATS[n.category]||''}</span><span class="chip sev-${n.severity}">شدة الاحتياج: ${SEV[n.severity]}</span>${n.recurring?'<span class="tag">متكرر شهرياً</span>':'<span class="tag">لمرة واحدة</span>'}
       ${own?`<button class="icon-btn" title="تعديل" onclick="needModal('${f.id}','${n.id}')">✎</button><button class="icon-btn" title="حذف" onclick="deleteNeed('${f.id}','${n.id}')">🗑</button>`:''}</div>
       ${n.amount?`${progress(p)}<div class="need-n"><span>وصل ${money(rc)} من ${money(n.amount)}${n.recurring?' هذا الشهر':''}</span><b style="color:${pctColor(p)}">${Math.round(p)}%</b></div>`:`<div class="need-n"><span>🎁 احتياج عيني — بدون مبلغ محدد</span>${rc?`<span>وصل ${money(rc)}${n.recurring?' هذا الشهر':''}</span>`:''}</div>`}
+      ${n.sizes?`<div class="need-d" style="white-space:pre-line"><b>👕 المقاسات المطلوبة:</b>
+${esc(n.sizes)}</div>`:''}
       ${n.details?`<div class="need-d">${esc(n.details)}</div>`:''}</div>`}).join(''):'<p class="empty">لا توجد احتياجات مسجلة</p>'}
   </div>
   <div class="card"><h3>${own?'الصدقات التي وصلت هذا الشهر':'صدقاتك التي وصلت لهذه الأسرة هذا الشهر'}</h3>${thisMonth.length?`<p class="muted sm">الإجمالي: <b>${money(sum(thisMonth,del))}</b></p>`:''}${donationTable(thisMonth,{showDonor:own,del:own})}</div>`;
@@ -848,7 +852,7 @@ function renderFamily(id){
   return h;
 }
 function requestCard(f,d){
-  const ex=S.requests.find(r=>r.donorId===d.id&&r.familyId===f.id);
+  const ex=S.requests.find(r=>!r.rtype&&r.donorId===d.id&&r.familyId===f.id);
   if(ex)return `<div class="card req sent"><h3>✓ أُرسل طلبك للإدارة</h3><p class="muted">أرسلت طلبك في ${gDate(ex.date)} الموافق ${hDate(ex.date)}. ستتواصل معك الإدارة بإذن الله.</p><p class="need-d">${esc(ex.text)}<br><small class="muted">طريقة الإيصال المفضلة: ${PREF[ex.pref]}</small></p></div>`;
   return `<div class="card req"><h3>ترغب بالتبرع لهذه الأسرة؟</h3><p class="muted">اكتب ما تريد معرفته، واختر طريقة الإيصال المفضلة، وسيصل طلبك للإدارة.</p>
     <form onsubmit="return sendRequest(event,'${f.id}')">
@@ -857,9 +861,35 @@ function requestCard(f,d){
       <button class="btn primary">طلب معلومات من الإدارة</button>
     </form></div>`;
 }
+/* ===== الكافل يضيف تبرعاً بنفسه: يصل للإدارة لتأكيده وتسجيله — لا حقول إلزامية ===== */
+function donorDonModal(){
+  const fams=visFams(),fOpt='<option value="">— بدون تحديد —</option>'+fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
+  openModal(`<h3>إضافة تبرع</h3><p class="muted sm" style="margin-bottom:12px">سجّل تبرعك هنا، ويصل للإدارة لتأكيده وإضافته لسجلك. كل الخانات اختيارية.</p>
+  <form class="form" onsubmit="return saveDonorDon(event)">
+    <div class="row2">${field('نوع التبرع',selectHtml('dtype',DTYPE,'money','onchange="this.form.querySelector(\'#ddOther\').hidden=this.value!==\'other\'"'))}${field('صدقة أو زكاة',selectHtml('kind',{'':'— لم يُحدد —',...KIND},''))}</div>
+    <div id="ddOther" hidden>${field('اذكر نوع التبرع','<input name="otherType" class="inp" placeholder="مثال: كسوة، سلة غذائية، أجهزة">')}</div>
+    <div class="row2">${field('القيمة (ر.س)','<input name="amount" type="number" min="0" step="any" class="inp" placeholder="اختياري">')}${field('الأسرة المستفيدة',`<select name="familyId" class="inp">${fOpt}</select>`)}</div>
+    ${field('تاريخ التبرع',cdate(`name="date" class="inp" max="${todayISO()}"`,todayISO()))}
+    ${field('ملاحظات','<textarea name="notes" class="inp" rows="3" placeholder="مثال: حوّلت المبلغ اليوم، أو سلّمت الكسوة للأسرة مباشرة"></textarea>')}
+    <button class="btn primary block">حفظ وإرسال للإدارة</button>
+  </form>`);
+}
+function saveDonorDon(e){
+  e.preventDefault();const d=me();if(!d)return false;const v=Object.fromEntries(new FormData(e.target));
+  const don={type:v.dtype||'money',otherType:v.dtype==='other'?(v.otherType||'').trim():'',amount:+v.amount||0,kind:v.kind||'',date:v.date||todayISO()};
+  S.requests.push({id:uid('r'),rtype:'donation',donorId:d.id,familyId:v.familyId||'',text:(v.notes||'').trim(),pref:'',date:todayISO(),done:false,read:false,don});
+  logEvent(d.id,'request',v.familyId||'');
+  save();closeModal();toast('تم إرسال تبرعك للإدارة ✓ جزاك الله خيراً');render();return false;
+}
+const donDesc=x=>{const t=x.type==='other'&&x.otherType?esc(x.otherType):(DTYPE[x.type]||'تبرع');return `${DTYPE_IC[x.type]||''} ${t}${x.amount?` · ${money(x.amount)}`:''}${KIND[x.kind]?` · ${KIND[x.kind]}`:''}`};
+function myReportsCard(d){
+  const l=S.requests.filter(r=>r.rtype==='donation'&&r.donorId===d.id).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!l.length)return '';
+  return `<div class="card"><h3>تبرعات أضفتها</h3><p class="muted sm">بعد تأكيد الإدارة تظهر في سجل تبرعاتك وإحصائياتك.</p>${l.map(r=>{const f=famById(r.familyId);return `<div class="need"><div class="need-h"><h4>${donDesc(r.don||{})}</h4><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تم التأكيد ✓':'بانتظار تأكيد الإدارة'}</span></div><p class="sm muted">${r.don&&r.don.date?`${gDate(r.don.date)} — ${hDate(r.don.date)}`:''}${f?` · ${esc(f.name)}`:''}</p>${r.text?`<div class="need-d">${esc(r.text)}</div>`:''}</div>`}).join('')}</div>`;
+}
 function sendRequest(e,fid){
   e.preventDefault();const d=me();if(!d)return false;
-  if(S.requests.some(r=>r.donorId===d.id&&r.familyId===fid)){render();return false}
+  if(S.requests.some(r=>!r.rtype&&r.donorId===d.id&&r.familyId===fid)){render();return false}
   const v=Object.fromEntries(new FormData(e.target));
   S.requests.push({id:uid('r'),donorId:d.id,familyId:fid,text:v.text.trim(),pref:v.pref||'owner',date:todayISO(),done:false,read:false});
   logEvent(d.id,'request',fid);
@@ -921,7 +951,11 @@ function needModal(fid,nid){
   openModal(`<h3>${nid?'تعديل احتياج':'إضافة احتياج'} — ${esc(f.name)}</h3>
   <form class="form" onsubmit="return saveNeed(event,'${fid}','${nid||''}')">
     ${field('عنوان الاحتياج',`<input name="title" class="inp" required placeholder="مثال: فاتورة الماء" value="${esc(n.title||'')}">`)}
-    <div class="row2">${field('البند',selectHtml('category',NEED_CATS,n.category))}${field('المبلغ المطلوب (ر.س) — اختياري',`<input name="amount" type="number" min="0" step="any" class="inp" placeholder="اتركه فارغاً للاحتياج العيني" value="${esc(n.amount||'')}"><small class="hint">للاحتياجات العينية مثل الملابس والأثاث اترك المبلغ فارغاً</small>`)}</div>
+    <div class="row2">${field('البند',selectHtml('category',NEED_CATS,n.category,'onchange="needCatChg(this.form)"'))}<div id="needAmtWrap">${field('المبلغ المطلوب (ر.س) — اختياري',`<input name="amount" type="number" min="0" step="any" class="inp" placeholder="اتركه فارغاً للاحتياج العيني" value="${esc(n.amount||'')}"><small class="hint">للاحتياجات العينية مثل الكسوة والأثاث اترك المبلغ فارغاً</small>`)}</div></div>
+    <div id="clothesBox"${n.category==='clothes'?'':' hidden'}>
+      <label class="check"><input type="checkbox" name="inKind" ${n.category!=='clothes'||n.inKind!==false?'checked':''} onchange="needCatChg(this.form)"> كسوة عينية (بدون مبلغ)</label>
+      ${field('تفاصيل الكسوة والمقاسات المطلوبة',`<textarea name="sizes" class="inp" rows="4" placeholder="مثال:&#10;- ولد 8 سنوات: مقاس 8، حذاء 33&#10;- بنت 5 سنوات: مقاس 5-6، حذاء 28&#10;- الأم: مقاس L">${esc(n.sizes||'')}</textarea><small class="hint">اكتب لكل فرد العمر والمقاس ومقاس الحذاء إن وُجد</small>`)}
+    </div>
     ${field('مدى شدة الاحتياج',segHtml('severity',SEV,n.severity))}
     <label class="check"><input type="checkbox" name="recurring" ${n.recurring?'checked':''}> احتياج متكرر شهرياً</label>
     <button type="button" class="plus" onclick="this.nextElementSibling.hidden=false;this.hidden=true"${n.details?' hidden':''}>＋ إضافة تفاصيل</button>
@@ -929,10 +963,18 @@ function needModal(fid,nid){
     <p class="muted sm">الإيجار يُدار من بيانات السكن في الأسرة.</p>
     <button class="btn primary block">حفظ الاحتياج</button>
   </form>`);
+  needCatChg(document.querySelector('#modalBody form'));
+}
+/* الكسوة: خيار «كسوة عينية» يخفي المبلغ، ومجال للمقاسات */
+function needCatChg(fm){
+  if(!fm||!fm.category)return;const c=fm.category.value==='clothes';
+  $('clothesBox').hidden=!c;const ik=c&&fm.inKind.checked;
+  $('needAmtWrap').hidden=ik;if(ik)fm.amount.value='';
 }
 function saveNeed(e,fid,nid){
   e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),f=famById(fid);
-  const data={title:v.title.trim(),category:v.category,amount:+v.amount||0,severity:v.severity||'medium',recurring:!!v.recurring,details:(v.details||'').trim()};
+  const cl=v.category==='clothes',ik=cl&&!!v.inKind;
+  const data={title:v.title.trim(),category:v.category,amount:ik?0:(+v.amount||0),severity:v.severity||'medium',recurring:!!v.recurring,details:(v.details||'').trim(),inKind:cl?ik:undefined,sizes:cl?(v.sizes||'').trim():''};
   if(nid)Object.assign(f.needs.find(x=>x.id===nid),data);else f.needs.push({id:uid('n'),...data});
   save();closeModal();toast('تم حفظ الاحتياج ✓');render();return false;
 }
@@ -976,7 +1018,7 @@ function syncPending(r){
   const base={type:'money',donorId:r.donorId,familyId:'',beneficiaryName:'',needId:'',category:'',amount:rem,delivered:0,date:r.date,kind:r.kind,arrival:r.arrival||'',arrivalMediator:r.arrivalMediator||'',deliveryMethod:'',deliveryMediator:'',receiptId:r.id,receivedBy:r.adminId,attach:r.attach||null,pending:true,notes:''};
   if(i>=0)Object.assign(S.donations[i],base);else S.donations.push({id:uid('x'),addedAt:nowStamp(),...base});
 }
-const dateInput=(name,cls)=>`<input${name?` name="${name}" required`:''} type="date" class="inp${cls?' '+cls:''}" value="${todayISO()}" oninput="this.nextElementSibling.textContent=this.value?hDate(this.value):''"><small class="hint">${hDate(todayISO())}</small>`;
+const dateInput=(name,cls)=>cdate(`${name?` name="${name}" required`:''} class="inp${cls?' '+cls:''}"`,todayISO());
 /* «الصدقات التي وصلتني» صارت بطاقة داخل الإحصائيات */
 function myReceiptsCard(){
   const a=meAdmin(),mine=S.receipts.filter(r=>r.adminId===a.id).sort(byDateDesc),allocs=mine.flatMap(receiptAllocs),rem=sum(mine,receiptRemain);
@@ -987,14 +1029,14 @@ function myReceiptsCard(){
 function addAllocRow(cont,pre){
   pre=pre||{};
   const k=uid('al'),opts=m=>Object.entries(m).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
-  const fams=visFams(),fOpt=fams.map(f=>`<option value="${f.id}"${f.id===pre.famId?' selected':''}>${esc(f.name)}</option>`).join('');
+  const fams=visFams(),fOpt=`<option value="">— بدون تحديد أسرة (يبقى غير مخصص) —</option>`+fams.map(f=>`<option value="${f.id}"${f.id===pre.famId?' selected':''}>${esc(f.name)}</option>`).join('');
   const div=document.createElement('div');div.className='alloc';
   div.innerHTML=`<div class="alloc-h"><b>المستفيد <span class="alloc-n"></span></b><button type="button" class="icon-btn" title="حذف المستفيد" onclick="removeAlloc(this)">✕</button></div>
     ${segHtml('bt_'+k,{reg:'أسرة مسجلة',new:'مستفيد غير مسجل'},fams.length?'reg':'new','onchange="allocKindChg(this)"')}
     <div class="a-reg"${fams.length?'':' hidden'}>${field('الأسرة',`<select class="inp a-fam" onchange="allocFamChg(this)">${fOpt}</select>`)}</div>
-    <div class="a-new"${fams.length?' hidden':''}>${field('اسم المستفيد','<input class="inp a-name">')}</div>
+    <div class="a-new"${fams.length?' hidden':''}>${field('اسم المستفيد','<input class="inp a-name" oninput="allocSummary()">')}</div>
     <div class="row2">${field('البند / الاحتياج','<select class="inp a-need" onchange="allocNeedChg(this)"></select>')}<div class="a-other" hidden>${field('اذكر البند','<input class="inp a-otxt" placeholder="مثال: رسوم مدرسية">')}</div></div>
-    <div class="row3">${field('المبلغ لهذا المستفيد (ر.س)','<input type="number" min="1" step="any" class="inp a-amt" placeholder="فارغ = كامل المتبقي" oninput="allocSummary()">')}${field('تاريخ التسليم',dateInput('','a-date'))}${field('طريقة التسليم',`<select class="inp a-method">${opts(METHOD)}</select>`)}</div>
+    <div class="row3">${field('المبلغ لهذا المستفيد (ر.س)','<input type="number" min="1" step="any" class="inp a-amt" placeholder="فارغ = كامل المتبقي" oninput="allocSummary()">')}${field('تاريخ التسليم',dateInput('','a-date'))}${field('طريقة التسليم',`<select class="inp a-method">${opts(DELIV)}</select>`)}</div>
     <div class="fld"><label class="check"><input type="checkbox" onchange="const i=this.closest('.fld').querySelector('.a-med');i.hidden=!this.checked;if(!this.checked)i.value='';else i.focus()"> يوجد وسيط في التسليم</label><input class="inp a-med" placeholder="اسم الوسيط" hidden></div>`;
   cont.appendChild(div);allocFamChg(div);renumAllocs(cont);allocSummary();
   const fm=cont.closest('form');if(fm&&fm.id==='donForm'&&fm.date.value)setDateInp(div.querySelector('.a-date'),fm.date.value);
@@ -1009,10 +1051,10 @@ function allocFamChg(el){
     if(o)o=`<optgroup label="احتياجات الأسرة">${o}</optgroup>`;
   }
   o+=`<optgroup label="بند عام">${Object.entries(CATS).filter(([c])=>!(c==='rent'&&f&&rentInfo(f))).map(([c,l])=>`<option value="c:${c}"${c==='food'?' selected':''}>${l}</option>`).join('')}</optgroup>`;
-  const s=a.querySelector('.a-need');s.innerHTML=o;allocNeedChg(s);
+  const s=a.querySelector('.a-need');s.innerHTML=o;allocNeedChg(s);allocSummary();
 }
 function allocNeedChg(el){const a=el.closest('.alloc');a.querySelector('.a-other').hidden=a.querySelector('.a-need').value!=='c:other'}
-function setDateInp(i,v){i.value=v;i.nextElementSibling.textContent=v?hDate(v):''}
+function setDateInp(i,v){i.value=v;const w=i.closest('.cdate');if(w)cdSync(w);else if(i.nextElementSibling)i.nextElementSibling.textContent=v?hDate(v):''}
 /* تاريخ الاستلام: التبديل بين الميلادي والهجري (أم القرى) — القيمة المخزنة تبقى ميلادية */
 const H_MONTHS=['محرم','صفر','ربيع الأول','ربيع الآخر','جمادى الأولى','جمادى الآخرة','رجب','شعبان','رمضان','شوال','ذو القعدة','ذو الحجة'];
 const FHn=mkFmt('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'},'en-u-ca-islamic-nu-latn');
@@ -1026,32 +1068,40 @@ function h2g(y,m,d){
   for(let j=-2;j<=2;j++){const t=addDays(s,j),p=hParts(t);if(p.y===y&&p.m===m&&p.d===d)return t}
   return null;
 }
-function hSelHtml(){
-  const cy=hParts(todayISO()).y,ys=[];for(let y=cy;y>=cy-10;y--)ys.push(y);
-  return `<select class="inp h-d" aria-label="اليوم" onchange="hSelChg()">${Array.from({length:30},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select>`+
-    `<select class="inp h-m" aria-label="الشهر" onchange="hSelChg()">${H_MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('')}</select>`+
-    `<select class="inp h-y" aria-label="السنة" onchange="hSelChg()">${ys.map(y=>`<option value="${y}">${y} هـ</option>`).join('')}</select>`;
+/* حقل تاريخ عام: ميلادي أو هجري (أم القرى) — القيمة المخزنة تبقى ميلادية */
+const calPref=()=>{try{return localStorage.getItem('calMode')==='h'?'h':'g'}catch(e){return 'g'}};
+function hSelHtml(v){
+  const cy=hParts(todayISO()).y,ys=[];for(let y=cy+2;y>=cy-10;y--)ys.push(y);const p=v?hParts(v):{};
+  return `<select class="inp h-d" aria-label="اليوم" onchange="hSelChg(this)">${Array.from({length:30},(_,i)=>`<option value="${i+1}"${p.d===i+1?' selected':''}>${i+1}</option>`).join('')}</select>`+
+    `<select class="inp h-m" aria-label="الشهر" onchange="hSelChg(this)">${H_MONTHS.map((n,i)=>`<option value="${i+1}"${p.m===i+1?' selected':''}>${n}</option>`).join('')}</select>`+
+    `<select class="inp h-y" aria-label="السنة" onchange="hSelChg(this)">${ys.map(y=>`<option value="${y}"${p.y===y?' selected':''}>${y} هـ</option>`).join('')}</select>`;
 }
-function calMode(m,save=true){
-  const fm=$('donForm'),box=$('hSel');if(!fm||!box)return;
-  if(save)try{localStorage.setItem('calMode',m)}catch(e){}
-  fm.querySelectorAll('.cal-tog button').forEach(b=>{const on=b.dataset.cal===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
-  fm.date.hidden=m==='h';box.hidden=m!=='h';
-  recvDateSync();
+const cdPrev=(v,h)=>v?(h?'الموافق '+gDate(v)+' م':hDate(v)):'';
+function cdate(attrs,val,o={}){
+  const h=calPref()==='h';val=val||'';
+  return `<div class="cdate"><div class="cal-tog" role="group" aria-label="نوع التقويم"><button type="button" data-cal="g" class="${h?'':'on'}" aria-pressed="${!h}" onclick="cdMode('g')">ميلادي</button><button type="button" data-cal="h" class="${h?'on':''}" aria-pressed="${h}" onclick="cdMode('h')">هجري</button></div><input type="date" ${attrs} value="${val}"${h?' hidden':''}><div class="hsel"${h?'':' hidden'}>${hSelHtml(val||todayISO())}</div><small class="hint cd-prev">${cdPrev(val,h)}</small></div>`;
 }
-/* يحدّث الملاحظة أسفل الحقل وقوائم الهجري لتطابق التاريخ المختار */
-function recvDateSync(){
-  const fm=$('donForm'),box=$('hSel');if(!fm||!box)return;const v=fm.date.value;
-  $('hijriPrev').textContent=v?(box.hidden?hDate(v):'الموافق '+gDate(v)+' م'):'';
+function cdSync(w){
+  const i=w.querySelector('input[type=date]'),box=w.querySelector('.hsel'),v=i.value,h=!box.hidden;
+  w.querySelector('.cd-prev').textContent=cdPrev(v,h);
   if(v){const p=hParts(v);box.querySelector('.h-d').value=p.d;box.querySelector('.h-m').value=p.m;box.querySelector('.h-y').value=p.y}
 }
-function hSelChg(){
-  const fm=$('donForm'),box=$('hSel');const y=+box.querySelector('.h-y').value,m=+box.querySelector('.h-m').value;let d=+box.querySelector('.h-d').value,g=h2g(y,m,d);
-  while(!g&&d>29)g=h2g(y,m,--d);if(!g)return;
-  const future=g>todayISO();if(future)g=todayISO();
-  fm.date.value=g;fm.date.dispatchEvent(new Event('input',{bubbles:true}));
-  if(future)$('hijriPrev').textContent+=' — لا يمكن اختيار تاريخ مستقبلي';
+function cdMode(m){
+  try{localStorage.setItem('calMode',m)}catch(e){}
+  document.querySelectorAll('.cdate').forEach(w=>{
+    w.querySelectorAll('.cal-tog button').forEach(b=>{const on=b.dataset.cal===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+    w.querySelector('input[type=date]').hidden=m==='h';w.querySelector('.hsel').hidden=m!=='h';cdSync(w);
+  });
 }
+function hSelChg(el){
+  const w=el.closest('.cdate'),box=w.querySelector('.hsel'),inp=w.querySelector('input[type=date]');
+  const y=+box.querySelector('.h-y').value,m=+box.querySelector('.h-m').value;let d=+box.querySelector('.h-d').value,g=h2g(y,m,d);
+  while(!g&&d>29)g=h2g(y,m,--d);if(!g)return;
+  const over=inp.max&&g>inp.max;if(over)g=inp.max;
+  inp.value=g;inp.dispatchEvent(new Event('input',{bubbles:true}));
+  if(over)w.querySelector('.cd-prev').textContent+=' — لا يمكن اختيار تاريخ مستقبلي';
+}
+document.addEventListener('input',e=>{const w=e.target.closest&&e.target.closest('.cdate');if(w&&e.target.type==='date')cdSync(w)});
 /* تاريخ التبرع ينتقل تلقائياً لتواريخ التسليم ما لم تُعدَّل يدوياً */
 document.addEventListener('input',e=>{
   const t=e.target;if(!t.classList)return;
@@ -1060,10 +1110,12 @@ document.addEventListener('input',e=>{
 });
 function renumAllocs(cont){cont.querySelectorAll('.alloc-n').forEach((s,i)=>s.textContent=i+1)}
 function removeAlloc(btn){const a=btn.closest('.alloc'),c=a.parentElement;a.remove();renumAllocs(c);allocSummary()}
-const allocTotal=c=>[...c.querySelectorAll('.a-amt')].reduce((s,i)=>s+(+i.value||0),0);
+/* صفوف فيها مستفيد فعلاً (أسرة مختارة أو اسم مكتوب) */
+const allocRows=c=>[...c.querySelectorAll('.alloc')].filter(a=>a.querySelector('input[name^=bt_]:checked').value==='reg'?!!a.querySelector('.a-fam').value:!!a.querySelector('.a-name').value.trim());
+const allocTotal=c=>allocRows(c).reduce((s,a)=>s+(+a.querySelector('.a-amt').value||0),0);
 function allocMsg(c,t){
-  const d=allocTotal(c),blank=[...c.querySelectorAll('.a-amt')].some(i=>i.value==='');
-  if(!c.querySelector('.alloc'))return `لم تحدد مستفيدين — سيبقى المبلغ كاملاً (${money(t)}) «لم يُخصص بعد» ويمكن توزيعه لاحقاً`;
+  const rows=allocRows(c),d=allocTotal(c),blank=rows.some(a=>a.querySelector('.a-amt').value==='');
+  if(!rows.length)return `لم تحدد مستفيدين — سيبقى المبلغ كاملاً (${money(t)}) «لم يُخصص بعد» ويمكن توزيعه لاحقاً`;
   if(blank&&d<t)return `الموزع على المستفيدين: <b>${money(t)}</b> من ${money(t)} (المبلغ الفارغ يأخذ المتبقي ${money(t-d)})`;
   return `الموزع على المستفيدين: <b>${money(d)}</b> من ${money(t)} — ${d>t?`<span style="color:var(--bad)">يزيد بـ ${money(d-t)}</span>`:`المتبقي بدون توزيع: <b>${money(t-d)}</b>`}`;
 }
@@ -1076,8 +1128,9 @@ function readAllocs(cont,total){
   for(const a of cont.querySelectorAll('.alloc')){
     const reg=a.querySelector('input[name^=bt_]:checked').value==='reg',famId=reg?a.querySelector('.a-fam').value:'',name=reg?'':a.querySelector('.a-name').value.trim();
     const raw=a.querySelector('.a-amt').value,need=a.querySelector('.a-need').value,otxt=a.querySelector('.a-otxt').value.trim();
-    if(reg&&!famById(famId))return{err:'اختر الأسرة المستفيدة'};
-    if(!reg&&!name)return{err:'اكتب اسم المستفيد'};
+    /* الأسرة / المستفيد اختياري: الصف بلا مستفيد يُترك والمبلغ يبقى «لم يُخصص بعد» */
+    if(reg&&!famById(famId))continue;
+    if(!reg&&!name)continue;
     if(raw!==''&&!(+raw>0))return{err:'أدخل مبلغاً صحيحاً لكل مستفيد'};
     if(need==='c:other'&&!otxt)return{err:'اذكر البند في خانة «أخرى»'};
     out.push({famId,name,amt:raw===''?null:+raw,date:a.querySelector('.a-date').value||todayISO(),method:a.querySelector('.a-method').value,need,otxt,med:a.querySelector('.a-med').value.trim()});
@@ -1100,7 +1153,7 @@ function receiptCard(r){
   const d=donorById(r.donorId),al=receiptAllocs(r).sort(byDateDesc),rem=receiptRemain(r);
   return `<div class="rc"><div class="rc-h"><div><b>${esc(d?d.name:'—')}</b> <span class="chip ${r.kind==='zakat'?'sev-medium':'st-other'}">${KIND[r.kind]||''}</span><br><small class="muted">استُلمت في ${gDate(r.date)} — ${hDate(r.date)}${METHOD[r.arrival]?` · ${METHOD[r.arrival]}`:''}${r.arrivalMediator?` · وسيط: ${esc(r.arrivalMediator)}`:''}</small></div>
     <div class="rc-amt"><b>${money(r.amount)}</b>${rem>0?`<small style="color:#b45309">متبقٍ ${money(rem)}</small>`:'<small style="color:var(--ok)">وُزعت بالكامل ✓</small>'}</div></div>
-    ${al.length?`<div class="tbl-wrap"><table><thead><tr><th>المستفيد</th><th>البند</th><th>المبلغ</th><th>تاريخ التسليم</th><th>طريقة التسليم</th><th></th></tr></thead><tbody>${al.map(x=>{const f=famById(x.familyId);return `<tr><td>${x.familyId?(f?esc(f.name):famMissing):`${esc(x.beneficiaryName)}<small>مستفيد غير مسجل</small>`}</td><td>${catLabel(x)}</td><td class="amt">${money(x.amount)}</td><td>${dateBoth(x.date)}</td><td>${METHOD[x.deliveryMethod]||'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td><td><button class="icon-btn" title="حذف" onclick="deleteDonation('${x.id}')">🗑</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted sm">لم تُوزع بعد</p>'}
+    ${al.length?`<div class="tbl-wrap"><table><thead><tr><th>المستفيد</th><th>البند</th><th>المبلغ</th><th>تاريخ التسليم</th><th>طريقة التسليم</th><th></th></tr></thead><tbody>${al.map(x=>{const f=famById(x.familyId);return `<tr><td>${x.familyId?(f?esc(f.name):famMissing):`${esc(x.beneficiaryName)}<small>مستفيد غير مسجل</small>`}</td><td>${catLabel(x)}</td><td class="amt">${money(x.amount)}</td><td>${dateBoth(x.date)}</td><td>${DELIV[x.deliveryMethod]||'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td><td><button class="icon-btn" title="حذف" onclick="deleteDonation('${x.id}')">🗑</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted sm">لم تُوزع بعد</p>'}
     ${r.notes?`<p class="need-d">${esc(r.notes)}</p>`:''}
     <div class="actions" style="margin-top:10px">${rem>0?`<button class="btn soft sm" onclick="allocModal('${r.id}')">＋ توزيع المتبقي</button>`:''}${r.attach?attachBtn(r.attach):`<label class="btn ghost sm">📎 إرفاق إيصال<input type="file" hidden accept="${ATT_ACCEPT}" onchange="attachLater('${r.id}',this)"></label>`}<button class="btn danger sm" onclick="deleteReceipt('${r.id}')">حذف الصدقة</button></div></div>`;
 }
@@ -1243,7 +1296,7 @@ function ownerDonation(){
     </fieldset>
     <fieldset><legend id="recvLegend">المبلغ المستلم من المتبرع</legend>
       <div class="row3">${field('المبلغ (ر.س)','<input name="amount" type="number" min="1" step="any" class="inp" required oninput="allocSummary();backChg()">','amtWrap')}
-        ${field('تاريخ استلام التبرع',`<div class="cal-tog" role="group" aria-label="نوع التقويم"><button type="button" data-cal="g" class="on" aria-pressed="true" onclick="calMode('g')">ميلادي</button><button type="button" data-cal="h" aria-pressed="false" onclick="calMode('h')">هجري</button></div><input name="date" type="date" class="inp" required value="${todayISO()}" max="${todayISO()}" oninput="recvDateSync();backChg()"><div class="hsel" id="hSel" hidden>${hSelHtml()}</div><small class="hint" id="hijriPrev">${hDate(todayISO())}</small>`)}
+        ${field('تاريخ استلام التبرع',cdate(`name="date" class="inp" required max="${todayISO()}" oninput="backChg()"`,todayISO()))}
         ${field('صدقة أو زكاة',selectHtml('kind',KIND))}</div>
       <p class="muted sm">📅 لتسجيل تبرع سابق بأثر رجعي اختر تاريخه الفعلي، وينتقل تلقائياً لتواريخ التسليم.</p>
       <div id="backBox" class="fld" hidden><label class="check"><input type="checkbox" name="repeat" onchange="backChg()"> تبرع شهري منتظم: سجّله في كل شهر من هذا التاريخ حتى الشهر الحالي</label><small class="hint" id="backCnt"></small></div>
@@ -1293,9 +1346,19 @@ function backChg(){
 function initDonationForm(){
   const fm=$('donForm'),p=view.prefill||{};if(!fm)return;
   if(p.donorId)fm.donorId.value=p.donorId;
+  if(p.dtype&&DTYPE[p.dtype])fm.dtype.value=p.dtype;
   donorTypeChg();addAllocRow($('allocList'),{famId:p.familyId});typeChg();
-  let cm='g';try{cm=localStorage.getItem('calMode')==='h'?'h':'g'}catch(e){}calMode(cm,false);
+  /* تعبئة من تبرع أضافه الكافل */
+  if(p.amount&&fm.amount)fm.amount.value=p.amount;
+  if(p.kind&&KIND[p.kind])fm.kind.value=p.kind;
+  if(p.otherType&&fm.otherType)fm.otherType.value=p.otherType;
+  if(p.notes&&fm.notes)fm.notes.value=p.notes;
+  if(p.familyId&&p.dtype&&p.dtype!=='money'){const c=fm.querySelector(`[name=kindFam][value="${p.familyId}"]`);if(c)c.checked=true}
+  if(p.date&&p.date<=todayISO()){setDateInp(fm.date,p.date);fm.date.dispatchEvent(new Event('input',{bubbles:true}))}
+  fm.dataset.req=p.reqId||'';allocSummary();kindCount();
 }
+/* عند تسجيل تبرع أضافه الكافل: يُعلَّم طلبه «تم التسجيل» */
+function doneReq(fm){const r=fm.dataset.req&&S.requests.find(x=>x.id===fm.dataset.req);if(r){r.done=true;r.read=true}}
 function typeChg(){
   const fm=$('donForm'),t=fm.dtype.value,m=t==='money';
   $('amtWrap').hidden=!m;fm.amount.required=m;
@@ -1323,7 +1386,6 @@ async function doSaveDonation(fm,btn){
     if(v.kind==='zakat'){const bad=[...new Set(list.filter(a=>a.famId&&famById(a.famId).zakat==='no').map(a=>famById(a.famId).name))];
       if(bad.length&&!confirm(`تنبيه: هذا التبرع زكاة، والأسر التالية مسجلة «غير مستحقة للزكاة»:\n${bad.join('، ')}\n\nهل تريد المتابعة والحفظ؟`))return false}
   }else if(dtype==='other'&&!(v.otherType||'').trim()){toast('اذكر نوع التبرع');return false}
-  else if(!new FormData(fm).getAll('kindFam').length&&!(Math.floor(+v.extraFams||0)>0)){toast('حدد الأسر المستفيدة أو عددها');return false}
   let donorId=v.donorId,newDonor=null;
   if(v.donorType==='new'){
     const name=(v.newName||'').trim(),code=canManageUsers()?(v.newCode||'').trim():'';
@@ -1344,7 +1406,7 @@ async function doSaveDonation(fm,btn){
   if(dtype!=='money'){
     const fids=new FormData(fm).getAll('kindFam'),extra=Math.max(0,Math.floor(+v.extraFams||0)),est=+v.estValue||0;
     S.donations.push({id:uid('x'),addedAt:nowStamp(),type:dtype,otherType:dtype==='other'?(v.otherType||'').trim():'',otherDetails:dtype==='other'?(v.otherDetails||'').trim():'',donorId,familyId:'',familyIds:fids,extraFams:extra,beneficiaries:fids.length+extra,itemDesc:(v.itemDesc||'').trim(),qty:Math.max(1,+v.qty||1),estValue:est,amount:est,delivered:0,needId:'',category:'',date:v.date,kind:v.kind,arrival:'',arrivalMediator:'',deliveryMethod:'',deliveryMediator:(v.kindMediator||'').trim(),mediatorFee:Math.max(0,+v.kindMedFee||0),receivedBy:sess.adminId,notes:(v.notes||'').trim()});
-    save();toast(`تم حفظ تبرع ${dtype==='other'?(v.otherType||'').trim():DTYPE[dtype]} — استفادت ${fids.length+extra} أسرة ✓`);go({name:'owner',tab:'donation'});return false;
+    doneReq(fm);save();toast(`تم حفظ تبرع ${dtype==='other'?(v.otherType||'').trim():DTYPE[dtype]} ${fids.length+extra?` — استفادت ${fids.length+extra} أسرة`:''} ✓`);go({name:'owner',tab:'donation'});return false;
   }
   const dates=v.repeat&&v.date.slice(0,7)<curMK()?monthlyDates(v.date):[v.date],at=nowStamp(),a=meAdmin();
   if(dates.length>1&&!confirm(`سيتم تسجيل ${donCnt(dates.length)} شهرية بمبلغ ${money(amount)} لكل شهر (الإجمالي ${money(amount*dates.length)}). متابعة؟`))return false;
@@ -1354,7 +1416,7 @@ async function doSaveDonation(fm,btn){
     S.receipts.push(r);list.forEach(al=>S.donations.push(allocToDonation(r,{...al,at},dates.length>1?date:al.date)));syncPending(r);
   });
   const rem=amount-sum(list,x=>x.amt);
-  save();toast((dates.length>1?`تم تسجيل ${donCnt(dates.length)} بأثر رجعي ✓`:v.date<todayISO()?`تم الحفظ بتاريخ ${gDate(v.date)} ✓`:'تم الحفظ ✓')+(rem>1e-9?` — المتبقي ${money(rem)} توزعه من «الإحصائيات»`:''));
+  doneReq(fm);save();toast((dates.length>1?`تم تسجيل ${donCnt(dates.length)} بأثر رجعي ✓`:v.date<todayISO()?`تم الحفظ بتاريخ ${gDate(v.date)} ✓`:'تم الحفظ ✓')+(rem>1e-9?` — المتبقي ${money(rem)} توزعه من «الإحصائيات»`:''));
   go({name:'owner',tab:'donation'});return false;
 }
 /* ================= التبرعات الدورية =================
@@ -1389,7 +1451,7 @@ function planForm(d,p){
     ${field('نوع التبرع الدوري',segHtml('type',PTYPE,p.type,`onchange="this.form.querySelector('.p-other').hidden=this.value!=='other'"`))}
     <div class="p-other"${p.type==='other'?'':' hidden'}>${field('اذكر نوع التبرع',`<input name="otherText" class="inp" placeholder="مثال: سلة غذائية، رسوم دراسية" value="${esc(p.otherText||'')}">`)}</div>
     <div class="row3">${field('المبلغ لكل دفعة (ر.س)',`<input name="amount" type="number" min="1" step="any" class="inp" required value="${esc(p.amount||'')}">`)}${field('الدورية',selectHtml('freq',FREQ,p.freq))}${field('صدقة أو زكاة',selectHtml('kind',KIND,p.kind))}</div>
-    <div class="row3">${field('تاريخ أول دفعة',`<input name="start" type="date" class="inp" required value="${p.start}" oninput="this.nextElementSibling.textContent=this.value?hDate(this.value):''"><small class="hint">${hDate(p.start)}</small>`)}${field('تاريخ الانتهاء (اختياري)',`<input name="end" type="date" class="inp" value="${p.end||''}">`)}${field('طريقة وصول المبلغ',selectHtml('arrival',METHOD,p.arrival))}</div>
+    <div class="row3">${field('تاريخ أول دفعة',cdate('name="start" class="inp" required',p.start))}${field('تاريخ الانتهاء (اختياري)',cdate('name="end" class="inp"',p.end||''))}${field('طريقة وصول المبلغ',selectHtml('arrival',METHOD,p.arrival))}</div>
     <p class="muted sm">📅 يمكن أن يكون تاريخ أول دفعة سابقاً، فتظهر الدفعات الماضية كمستحقة لتأكيد استلامها.</p>
     <div class="row2">${field('الأسرة المستفيدة',`<select name="familyId" class="inp" onchange="this.form.querySelector('.p-name').hidden=!!this.value">${fOpt}</select>`)}<div class="p-name"${p.familyId?' hidden':''}>${field('اسم المستفيد (اليتيم / الطالب) — اختياري',`<input name="beneficiaryName" class="inp" value="${esc(p.beneficiaryName||'')}">`)}</div></div>
     ${field('ملاحظات (تظهر للكافل)',`<input name="notes" class="inp" value="${esc(p.notes||'')}">`)}
@@ -1528,9 +1590,29 @@ const GREET_MSGS=[
 ];
 /* ألقاب ثابتة لحسابات بعينها (تُستخدم إن لم يُكتب لقب في بيانات الحساب) */
 const GREET_DEFAULTS={NORAH3312:'أم عبدالعزيز، أم الخير'};
-let greetIdx=null,greetName=null,greetOpen=null;
-function greetTitles(u,fb){
-  const raw=(u&&(u.greet||GREET_DEFAULTS[(u.code||'').toUpperCase()]))||fb||'';
+/* عبارات ترحيب خاصة لحسابات بعينها (تُخلط مع الآيات والأحاديث) */
+const GREET_SPECIAL={NORAH3312:[
+  'أطال الله عمركِ على طاعته، وألبسكِ ثوب الصحة والعافية',
+  'رضي الله عنكِ وأرضاكِ، وجعل الفردوس الأعلى داركِ وقراركِ',
+  'جعل الله كل صدقة قدّمتِها نوراً لكِ في قبركِ وظلاً لكِ يوم القيامة',
+  'أقرّ الله عينكِ بأبنائكِ وأحفادكِ، وجعلهم بارّين بكِ',
+  'خيركِ سبّاق يا أم الخير، وأثركِ باقٍ في بيوتٍ كثيرة',
+  'اللهم احفظها بحفظك، وبارك في عمرها وعملها وصحتها',
+  'كتب الله لكِ أجر كل أسرة فرّجتِ همّها، وكل يتيم مسحتِ على رأسه',
+  'كما أدخلتِ السرور على قلوبهم، أدخل الله السرور على قلبكِ',
+  'جزاكِ الله عنّا وعن هذه الأسر خير الجزاء',
+  'اللهم اجعل يدها العليا دائماً، وارزقها من حيث لا تحتسب',
+  'أسأل الله أن تُدعَي يوم القيامة من باب الصدقة',
+  'لا حرمنا الله من دعائكِ ووجودكِ بيننا، وبارك فيكِ وفي خيركِ'
+]};
+/* الآيات والأحاديث (بلا صيغة مخاطَب) تظهر للجميع */
+const GREET_NEUTRAL=GREET_MSGS.filter(m=>m[1]);
+const LCODE='usra_login_code';
+const myCode=()=>{try{return localStorage.getItem(LCODE)||''}catch(e){return ''}};
+const uCode=(u,own)=>((u&&u.code)||(own?myCode():'')).toUpperCase();
+let greetMsg=null,greetName=null,greetOpen=null,greetKey=null;
+function greetTitles(u,fb,own){
+  const raw=(u&&(u.greet||GREET_DEFAULTS[uCode(u,own)]))||fb||'';
   return raw.split(/\s*[،,\/|]\s*|\s+أو\s+/).map(x=>x.trim()).filter(Boolean);
 }
 function pickNoRepeat(n,key){
@@ -1539,21 +1621,27 @@ function pickNoRepeat(n,key){
   try{localStorage.setItem(key,i)}catch(e){}
   return i;
 }
-function pickGreet(titles){
-  greetIdx=pickNoRepeat(GREET_MSGS.length,'usra_greet_last');
-  greetName=titles[pickNoRepeat(titles.length,'usra_greet_name')];
-  const h=new Date().getHours(),opens=[h<12?'صباح الخير يا':'مساء الخير يا','حيّاكِ الله يا','أهلاً بالغالية','مرحباً بالغالية'];
-  greetOpen=opens[Math.floor(Math.random()*opens.length)];
+function greetPool(u,own,titled){
+  const sp=GREET_SPECIAL[uCode(u,own)];
+  if(sp)return sp.map(t=>[t]).concat(GREET_NEUTRAL);
+  return titled?GREET_MSGS:GREET_NEUTRAL;
 }
-function greetData(u,fb){
-  const t=greetTitles(u,fb);if(!t.length)return null;
-  if(greetIdx==null||!t.includes(greetName))pickGreet(t);
-  const [msg,src]=GREET_MSGS[greetIdx];
-  return {head:`${greetOpen} ${greetName} ❤️`,box:`<div class="greet-box"><p>${msg}</p>${src?`<small>${src}</small>`:''}</div>`};
+function pickGreet(titles,pool,key){
+  greetMsg=pool[pickNoRepeat(pool.length,'usra_greet_last')];
+  greetName=titles.length?titles[pickNoRepeat(titles.length,'usra_greet_name')]:null;
+  const h=new Date().getHours(),opens=[h<12?'صباح الخير يا':'مساء الخير يا','حيّاكِ الله يا','أهلاً بالغالية','مرحباً بالغالية'];
+  greetOpen=opens[Math.floor(Math.random()*opens.length)];greetKey=key;
+}
+/* يرجع دائماً عبارة (دعاء أو آية أو حديث)؛ والعنوان فقط لمن له لقب */
+function greetData(u,fb,own){
+  const t=greetTitles(u,fb,own),key=((u&&u.id)||'')+'|'+uCode(u,own);
+  if(greetMsg==null||greetKey!==key||(t.length&&!t.includes(greetName)))pickGreet(t,greetPool(u,own,t.length>0),key);
+  const [msg,src]=greetMsg;
+  return {head:t.length?`${greetOpen} ${greetName} ❤️`:'',box:`<div class="greet-box"><p>${msg}</p>${src?`<small>${src}</small>`:''}</div>`};
 }
 function greetLine(){
-  const a=meAdmin(),g=greetData(a,a&&a.name);if(!g)return '<span class="muted sm">لوحة تحكم الإدارة</span>';
-  return `<p class="greet">${esc(g.head)}</p>${g.box}`;
+  const a=meAdmin(),g=greetData(a,a&&a.name,true);
+  return `${g.head?`<p class="greet">${esc(g.head)}</p>`:''}${g.box}`;
 }
 function donorModal(id){
   const d=donorById(id);
@@ -1569,13 +1657,22 @@ function deleteDonor(id){const d=donorById(id);if(!d||!confirm(`حذف "${d.name
 function ownerRequests(){
   const list=S.requests.slice().sort((a,b)=>(a.done-b.done)||b.date.localeCompare(a.date));
   if(!list.length)return `<div class="card"><p class="empty">لا توجد طلبات معلومات بعد. تظهر هنا طلبات الكفلاء الراغبين بالتبرع لأسرة جديدة.</p></div>`;
-  return `<div class="card">${list.map(r=>{const d=donorById(r.donorId),f=famById(r.familyId);return `<div class="rq${r.done?'':' new'}">
+  return `<div class="card">${list.map(r=>{const d=donorById(r.donorId),f=famById(r.familyId);if(r.rtype==='donation')return donReqHtml(r,d,f);return `<div class="rq${r.done?'':' new'}">
     <div class="rq-h"><div><b>${esc(d?d.name:'كفيل محذوف')}</b> <span class="muted">يسأل عن أسرة</span> <b>${esc(f?f.name:famMissing)}</b></div><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تمت المعالجة ✓':'بانتظار المعالجة'}</span></div>
     <div class="rq-t">${esc(r.text)}</div>
     <p class="sm"><span class="muted">طريقة الإيصال المفضلة:</span> <b>${PREF[r.pref]||'—'}</b> · <span class="muted">${gDate(r.date)} — ${hDate(r.date)}</span></p>
     <div class="actions" style="margin-top:8px">${r.done?`<button class="btn ghost sm" onclick="toggleReq('${r.id}')">إعادة فتح</button>`:`<button class="btn primary sm" onclick="toggleReq('${r.id}')">تمت المعالجة</button>`}
       ${d&&f?`<button class="btn soft sm" onclick="go({name:'owner',tab:'donation',prefill:{donorId:'${d.id}',familyId:'${f.id}'}})">تسجيل تبرع له لهذه الأسرة</button>`:''}${f?`<button class="btn ghost sm" onclick="openFamily('${f.id}')">عرض الأسرة</button>`:''}</div>
   </div>`}).join('')}</div>`;
+}
+function donReqHtml(r,d,f){
+  const x=r.don||{},pre={donorId:d?d.id:'',familyId:f?f.id:'',dtype:x.type,amount:x.amount,kind:x.kind,date:x.date,notes:r.text,otherType:x.otherType,reqId:r.id};
+  return `<div class="rq${r.done?'':' new'}">
+    <div class="rq-h"><div><b>${esc(d?d.name:'كفيل محذوف')}</b> <span class="muted">أضاف تبرعاً</span>${f?` <span class="muted">لأسرة</span> <b>${esc(f.name)}</b>`:''}</div><span class="chip ${r.done?'sev-low':'sev-medium'}">${r.done?'تم التسجيل ✓':'بانتظار التسجيل'}</span></div>
+    <p><b>${donDesc(x)}</b> <span class="muted sm">· تاريخ التبرع: ${x.date?`${gDate(x.date)} — ${hDate(x.date)}`:'—'}</span></p>
+    ${r.text?`<div class="rq-t">${esc(r.text)}</div>`:''}
+    <div class="actions" style="margin-top:8px">${r.done?`<button class="btn ghost sm" onclick="toggleReq('${r.id}')">إعادة فتح</button>`:`<button class="btn soft sm" onclick='go({name:"owner",tab:"donation",prefill:${esc(JSON.stringify(pre))}})'>تسجيله في التبرعات</button><button class="btn ghost sm" onclick="toggleReq('${r.id}')">تمت المعالجة</button>`}</div>
+  </div>`;
 }
 function toggleReq(id){const r=S.requests.find(x=>x.id===id);r.done=!r.done;save();render()}
 function ownerSettings(){
