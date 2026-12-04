@@ -282,6 +282,12 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 /* زر الوضع الليلي/النهاري */
 .theme-btn{border:0;background:#f1f5f9;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;flex:none;line-height:1;color:var(--ink)}
 .theme-btn:hover{background:var(--pri-l)}
+.rep-list{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;scrollbar-gutter:stable}
+.rep-it{padding:7px 12px;border-bottom:1px solid var(--line);font-size:.85rem}
+.rep-it:last-child{border-bottom:0}
+.rep-r{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.rep-r span{color:var(--mut);font-size:.78rem}
+.rep-it small{display:block;color:var(--mut);font-size:.76rem}
 /* سلسلة الصدقات والتقويم */
 .stk-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 .stk-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:center}
@@ -980,10 +986,13 @@ function saveDonorDon(e){
 }
 const donDesc=x=>{const t=x.type==='other'&&x.otherType?esc(x.otherType):(DTYPE[x.type]||'تبرع');return `${DTYPE_IC[x.type]||''} ${t}${x.amount?` · ${money(x.amount)}`:''}${KIND[x.kind]?` · ${KIND[x.kind]}`:''}`};
 function myReportsCard(d){
-  const l=S.requests.filter(r=>r.rtype==='donation'&&r.donorId===d.id).sort((a,b)=>b.date.localeCompare(a.date));
+  const dd=r=>(r.don&&r.don.date)||r.date;
+  const l=S.requests.filter(r=>r.rtype==='donation'&&r.donorId===d.id).sort((a,b)=>dd(b).localeCompare(dd(a)));
   if(!l.length)return '';
-  return `<div class="card"><h3>تبرعات أضفتها</h3><p class="muted sm">تُحسب مباشرة في سجلك وإحصائياتك وسلسلة صدقاتك، وتصل للإدارة لتسجيلها للأسرة.</p>${l.map(r=>{const f=famById(r.familyId);return `<div class="need"><div class="need-h"><h4>${donDesc(r.don||{})}</h4></div><p class="sm muted">${r.don&&r.don.date?`${gDate(r.don.date)} — ${hDate(r.don.date)}`:''}${f?` · ${esc(f.name)}`:''}</p>${r.text?`<div class="need-d">${esc(r.text)}</div>`:''}</div>`}).join('')}</div>`;
+  return `<div class="card"><h3>تبرعات أضفتها <span class="muted sm">(${num(l.length)})</span></h3><p class="muted sm">تُحسب مباشرة في سجلك وإحصائياتك وسلسلة صدقاتك، وتصل للإدارة لتسجيلها للأسرة.</p>
+    <div class="rep-list">${l.map(r=>{const f=famById(r.familyId);return `<div class="rep-it"><div class="rep-r"><b>${donDesc(r.don||{})}</b><span>${gDate(dd(r))} — ${hDate(dd(r))}${f?` · ${esc(f.name)}`:''}</span></div>${r.text?`<small>${esc(r.text)}</small>`:''}</div>`}).join('')}</div></div>`;
 }
+
 /* ================= سلسلة صدقاتي والتقويم =================
    كل صدقة (مالية أو معنوية) تُحفظ كسجل خاص بصاحبها، ويظهر يومها باللون الأخضر في التقويم */
 const SDK={
