@@ -286,6 +286,8 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 /* زر الوضع الليلي/النهاري */
 .theme-btn{border:0;background:#f1f5f9;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;flex:none;line-height:1;color:var(--ink)}
 .theme-btn:hover{background:var(--pri-l)}
+.stk-note{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f59e0b 10%,transparent);font-size:.9rem}
+.stk-note .ic{font-size:1.3rem}.stk-note .tx{flex:1}
 .cd-clr{font:inherit;font-size:.75rem;border:0;background:none;color:var(--mut);cursor:pointer;padding:2px 0;margin-inline-start:8px;text-decoration:underline}
 .rep-list{overflow-y:auto;border:1px solid var(--line);border-radius:12px;scrollbar-gutter:stable}
 .rep-it{padding:7px 12px;border-bottom:1px solid var(--line);font-size:.85rem}
@@ -645,10 +647,18 @@ function remindersFor(d){
   return out;
 }
 const remList=l=>`<ul class="rem">${l.map(r=>`<li class="rem-${r.lvl}"${r.fid?` onclick="openFamily('${r.fid}')"`:''}><span class="rem-ic">${r.ic}</span><div><b>${r.t}</b>${r.s?`<small>${r.s}</small>`:''}</div></li>`).join('')}</ul>`;
+/* سطر السلسلة أسفل التنبيهات */
+function streakNote(uid){
+  const k=streakInfo(uid);
+  const [ic,t,btn]=k.cur&&k.today?['🔥',`سلسلتك <b>${daysAr(k.cur)}</b> متتالية، تقبّل الله منك`,'عرض السلسلة']
+    :k.cur?['🔥',`سلسلتك <b>${daysAr(k.cur)}</b> — سجّل صدقة اليوم لتحافظ عليها`,'سجّل الآن']
+    :['🌱','«كلُّ معروفٍ صدقة» — ابدأ سلسلتك اليوم بابتسامة أو كلمة طيبة','ابدأ الآن'];
+  return `<div class="stk-note"><span class="ic">${ic}</span><span class="tx">${t}</span><button class="btn soft sm" onclick="stkDay=todayISO();stkMonth=curMK();go({name:'streak'})">${btn}</button></div>`;
+}
 function remindersCard(d){
   const l=remindersFor(d);
   return `<div class="card"><h3>🔔 تنبيهاتك${l.length?` <span class="chip sev-medium">${num(l.length)}</span>`:''}</h3>${l.length?remList(l):'<p class="muted sm">لا توجد تنبيهات الآن.</p>'}
-  <p class="rem-foot">🌱 «كلُّ معروفٍ صدقة» — ابتسامة، كلمة طيبة، أو حتى ريال. ${(()=>{const k=streakInfo(d.id);return k.cur?`سلسلتك الآن 🔥 ${daysAr(k.cur)}${k.today?'، بارك الله فيك':'، سجّل صدقة اليوم لتستمر'}`:'ابدأ سلسلة صدقاتك اليوم'})()} <a href="#" onclick="go({name:'streak'});return false">سلسلة صدقاتي ←</a></p></div>`;
+  ${streakNote(d.id)}</div>`;
 }
 /* تنبيهات الإدارة: إيجارات تستحق هذا الشهر، وتبرعات دورية موعدها خلال 5 أيام */
 function adminReminders(){
