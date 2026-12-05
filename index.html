@@ -286,6 +286,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 /* زر الوضع الليلي/النهاري */
 .theme-btn{border:0;background:#f1f5f9;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;flex:none;line-height:1;color:var(--ink)}
 .theme-btn:hover{background:var(--pri-l)}
+.cd-clr{font:inherit;font-size:.75rem;border:0;background:none;color:var(--mut);cursor:pointer;padding:2px 0;margin-inline-start:8px;text-decoration:underline}
 .rep-list{overflow-y:auto;border:1px solid var(--line);border-radius:12px;scrollbar-gutter:stable}
 .rep-it{padding:7px 12px;border-bottom:1px solid var(--line);font-size:.85rem}
 .rep-it:last-child{border-bottom:0}
@@ -957,7 +958,7 @@ function myPlanModal(id){
   const r=id?S.requests.find(x=>x.id===id):null,p=(r&&r.plan)||{freq:'m1'};
   const fl=visFams().map(f=>`<option value="${esc(f.name)}"></option>`).join('');
   openModal(`<h3>${id?'تعديل صدقة دورية':'إضافة صدقة دورية'}</h3>
-  <form class="form" onsubmit="return saveMyPlan(event,'${id||''}')">
+  <form class="form" novalidate onsubmit="return saveMyPlan(event,'${id||''}')">
     ${field('اسم الصدقة',`<input name="title" class="inp" value="${esc(p.title||'')}">`)}
     <div class="row2">${field('القيمة (ر.س)',`<input name="amount" type="number" min="0" step="any" class="inp" value="${esc(p.amount||'')}">`)}${field('التكرار',selectHtml('freq',FREQ,p.freq||'m1'))}</div>
     ${field('اسم المستفيد',`<input name="benef" class="inp" list="myPlanFams" value="${esc(myPlanBenef(p)?(p.familyId&&famById(p.familyId)?famById(p.familyId).name:p.benef):'')}"><datalist id="myPlanFams">${fl}</datalist>`)}
@@ -968,7 +969,7 @@ function myPlanModal(id){
 function saveMyPlan(e,id){
   e.preventDefault();const who=myUid();if(!who)return false;const v=Object.fromEntries(new FormData(e.target));
   const bn=(v.benef||'').trim(),f=bn&&visFams().find(x=>x.name.trim()===bn);
-  const plan={title:(v.title||'').trim(),amount:+v.amount||0,freq:FREQ[v.freq]?v.freq:'m1',benef:f?'':bn,familyId:f?f.id:'',start:v.start||'',end:v.end&&(!v.start||v.end>=v.start)?v.end:'',notes:(v.notes||'').trim()};
+  const plan={title:(v.title||'').trim(),amount:+v.amount||0,freq:FREQ[v.freq]?v.freq:'m1',benef:f?'':bn,familyId:f?f.id:'',start:okDate(v.start),end:okDate(v.end)&&(!okDate(v.start)||v.end>=v.start)?v.end:'',notes:(v.notes||'').trim()};
   const r=id&&S.requests.find(x=>x.id===id);
   if(r)r.plan=plan;else S.requests.push({id:uid('r'),rtype:'plan',donorId:who,familyId:plan.familyId,text:'',pref:'',date:todayISO(),done:true,read:true,plan,paid:[]});
   save();closeModal();toast('تم حفظ الصدقة الدورية ✓');render();return false;
@@ -985,7 +986,7 @@ function payMyPlan(id){
 function donorDonModal(){
   const fams=visFams(),fOpt='<option value="">— بدون تحديد —</option>'+fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
   openModal(`<h3>إضافة تبرع</h3><p class="muted sm" style="margin-bottom:12px">سجّل تبرعك هنا، فيُحسب في سجلك مباشرة ويصل للإدارة.</p>
-  <form class="form" onsubmit="return saveDonorDon(event)">
+  <form class="form" novalidate onsubmit="return saveDonorDon(event)">
     <div class="row2">${field('نوع التبرع',selectHtml('dtype',DTYPE,'money','onchange="this.form.querySelector(\'#ddOther\').hidden=this.value!==\'other\'"'))}${field('صدقة أو زكاة',selectHtml('kind',{'':'— لم يُحدد —',...KIND},''))}</div>
     ${field('البند',selectHtml('category',{'':'— لم يُحدد —',...Object.fromEntries(Object.entries(CATS).filter(([k])=>k!=='other'))},''))}
     <div id="ddOther" hidden>${field('اذكر نوع التبرع','<input name="otherType" class="inp" placeholder="مثال: كسوة، سلة غذائية، أجهزة">')}</div>
@@ -997,7 +998,7 @@ function donorDonModal(){
 }
 function saveDonorDon(e){
   e.preventDefault();const d=me();if(!d)return false;const v=Object.fromEntries(new FormData(e.target));
-  const don={type:v.dtype||'money',otherType:v.dtype==='other'?(v.otherType||'').trim():'',amount:+v.amount||0,kind:v.kind||'',date:v.date||todayISO(),category:CATS[v.category]?v.category:''};
+  const don={type:v.dtype||'money',otherType:v.dtype==='other'?(v.otherType||'').trim():'',amount:+v.amount||0,kind:v.kind||'',date:okDate(v.date)&&v.date<=todayISO()?v.date:todayISO(),category:CATS[v.category]?v.category:''};
   S.requests.push({id:uid('r'),rtype:'donation',donorId:d.id,familyId:v.familyId||'',text:(v.notes||'').trim(),pref:'',date:todayISO(),done:false,read:false,don});
   logEvent(d.id,'request',v.familyId||'');
   save();closeModal();toast('تم إرسال تبرعك للإدارة ✓ جزاك الله خيراً');render();return false;
@@ -1084,7 +1085,7 @@ function dailyModal(key){
   const [ic,l,h]=SDK[key];
   if(key==='money'&&!isOwner()){donorDonModal();return}
   openModal(`<h3>${ic} ${l}</h3>${h?`<div class="greet-box"><p>${h.split(' — ')[0]}</p>${h.includes(' — ')?`<small>${h.split(' — ').slice(1).join(' — ')}</small>`:''}</div>`:''}
-  <form class="form" onsubmit="return saveDaily(event,'${key}')" style="margin-top:10px">
+  <form class="form" novalidate onsubmit="return saveDaily(event,'${key}')" style="margin-top:10px">
     ${key==='other'?field('ما الصدقة؟','<input name="title" class="inp" placeholder="مثال: زرت مريضاً، علّمت أحداً">'):''}
     ${['riyal','money','food','water'].includes(key)?field('المبلغ أو القيمة (ر.س)','<input name="amt" type="number" min="0" step="any" class="inp">'):''}
     ${field('اليوم',cdate(`name="date" class="inp" max="${todayISO()}"`,stkDay||todayISO()))}
@@ -1093,7 +1094,7 @@ function dailyModal(key){
 }
 function saveDaily(e,key){
   e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),who=myUid();if(!who)return false;
-  const day=v.date&&v.date<=todayISO()?v.date:todayISO();
+  const day=okDate(v.date)&&v.date<=todayISO()?v.date:todayISO();
   const text=key==='other'?[(v.title||'').trim(),(v.note||'').trim()].filter(Boolean).join(' — '):(v.note||'').trim();
   S.requests.push({id:uid('r'),rtype:'daily',dk:key,donorId:who,familyId:'',text,amt:+v.amt||0,pref:'',date:day,done:true,read:true});
   const now=streakInfo(who);stkDay=day;stkMonth=day.slice(0,7);
@@ -1293,8 +1294,11 @@ function hSelHtml(v){
 const cdPrev=(v,h)=>v?(h?'الموافق '+gDate(v)+' م':hDate(v)):'';
 function cdate(attrs,val,o={}){
   const h=calPref()==='h';val=val||'';
-  return `<div class="cdate"><div class="cal-tog" role="group" aria-label="نوع التقويم"><button type="button" data-cal="g" class="${h?'':'on'}" aria-pressed="${!h}" onclick="cdMode('g')">ميلادي</button><button type="button" data-cal="h" class="${h?'on':''}" aria-pressed="${h}" onclick="cdMode('h')">هجري</button></div><input type="date" ${attrs} value="${val}"${h?' hidden':''}><div class="hsel"${h?'':' hidden'}>${hSelHtml(val||todayISO())}</div><small class="hint cd-prev">${cdPrev(val,h)}</small></div>`;
+  return `<div class="cdate"><div class="cal-tog" role="group" aria-label="نوع التقويم"><button type="button" data-cal="g" class="${h?'':'on'}" aria-pressed="${!h}" onclick="cdMode('g')">ميلادي</button><button type="button" data-cal="h" class="${h?'on':''}" aria-pressed="${h}" onclick="cdMode('h')">هجري</button></div><input type="date" ${attrs} value="${val}"${h?' hidden':''}><div class="hsel"${h?'':' hidden'}>${hSelHtml(val||todayISO())}</div><small class="hint cd-prev">${cdPrev(val,h)}</small>${/required/.test(attrs)?'':`<button type="button" class="cd-clr" onclick="cdClear(this)">✕ مسح التاريخ</button>`}</div>`;
 }
+/* تاريخ صالح فقط (يتجاهل التواريخ الناقصة أو الخاطئة مثل 0001-01-01) */
+const okDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&v>='1990-01-01'&&v<='2100-12-31'?v:'';
+function cdClear(b){const w=b.closest('.cdate'),i=w.querySelector('input[type=date]');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));w.querySelector('.cd-prev').textContent=''}
 function cdSync(w){
   const i=w.querySelector('input[type=date]'),box=w.querySelector('.hsel'),v=i.value,h=!box.hidden;
   w.querySelector('.cd-prev').textContent=cdPrev(v,h);
