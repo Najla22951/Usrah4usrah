@@ -245,6 +245,10 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 .bar-val{font-size:.72rem;font-weight:700;color:#334155;min-height:1.2em;white-space:nowrap}
 .bar-track{height:170px;width:100%;display:flex;align-items:flex-end;justify-content:center}
 .bar-fill{width:68%;max-width:34px;background:linear-gradient(180deg,#14b8a6,var(--pri));border-radius:6px 6px 2px 2px;min-height:2px}
+.three .bars{overflow:hidden;gap:3px}
+.three .bar-col{min-width:0}
+.three .bar-g{font-size:.64rem}.three .bar-h{font-size:.58rem}
+.three .bar-track{height:150px}
 .bar-col.cur .bar-fill{background:linear-gradient(180deg,#fbbf24,#d97706)}
 .bar-g{font-size:.72rem;font-weight:700;margin-top:6px;line-height:1.25}
 .bar-h{font-size:.66rem;color:var(--mut);line-height:1.25}
@@ -282,7 +286,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 /* زر الوضع الليلي/النهاري */
 .theme-btn{border:0;background:#f1f5f9;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;flex:none;line-height:1;color:var(--ink)}
 .theme-btn:hover{background:var(--pri-l)}
-.rep-list{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;scrollbar-gutter:stable}
+.rep-list{overflow-y:auto;border:1px solid var(--line);border-radius:12px;scrollbar-gutter:stable}
 .rep-it{padding:7px 12px;border-bottom:1px solid var(--line);font-size:.85rem}
 .rep-it:last-child{border-bottom:0}
 .rep-r{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
@@ -754,6 +758,8 @@ function render(){
   else h=header()+'<main class="container">'+(view.name==='donor'?renderDonor():view.name==='streak'?renderStreak():view.name==='cpage'?renderCPage(view.id):view.name==='family'?renderFamily(view.id):renderOwner(view.tab||'stats'))+'</main>';
   $('app').innerHTML=h;
   if(view.name==='owner'&&view.tab==='donation')initDonationForm();
+  /* «تبرعات أضفتها»: تظهر آخر 7 والباقي بالتمرير */
+  document.querySelectorAll('.rep-list').forEach(l=>{const it=[...l.children];l.style.maxHeight=it.length>7?(it.slice(0,7).reduce((h,e)=>h+e.offsetHeight,0)+2)+'px':'none'});
 }
 
 /* ================= الدخول ================= */
@@ -820,7 +826,7 @@ function renderDonor(){
   ${remindersCard(d)}
   <div class="three">
     <div class="card"><h3>🌱 سلسلة صدقاتي</h3><p class="expl"><b>أيام</b> صدقتك بكل أنواعها هذا الشهر: المعنوية (ابتسامة، كلمة طيبة، إماطة الأذى…) والمالية. اليوم الأخضر فيه صدقة، وكلما تتابعت الأيام طالت سلسلتك 🔥</p>${streakMini(d.id)}</div>
-    <div class="card"><h3>💰 مبالغ تبرعاتك الشهرية</h3><p class="expl">كم <b>تبرعت بالمال</b> في كل شهر خلال آخر 6 أشهر، من التبرعات التي سجّلتها الإدارة لك.</p>${barChart(months.slice(-6))}</div>
+    <div class="card"><h3>💰 مبالغ تبرعاتك الشهرية</h3><p class="expl">كم <b>تبرعت</b> في كل شهر خلال آخر 6 أشهر: ما سجّلته الإدارة لك وما أضفته بنفسك.</p>${barChart(months.slice(-6))}<p class="sm" style="margin-top:8px">مجموع آخر 6 أشهر: <b>${money(sum(months.slice(-6),m=>m.v))}</b></p></div>
     <div class="card"><h3>📊 توزيع تبرعاتك حسب البند</h3><p class="expl"><b>على ماذا صُرفت</b> تبرعاتك المالية: إيجار، مواد غذائية، كهرباء… ونسبة كل بند منها.</p>${donut(groupSum(my,x=>x.category||'none',x=>x.amount))}</div>
   </div>
   ${ik.length?`<div class="card"><h3>تبرعاتك العينية (لحم / أثاث / أخرى)</h3><div class="kpis" style="margin:8px 0 12px">${['meat','furniture','other'].map(t=>{const l=ik.filter(x=>x.type===t);return l.length?kpi(`${DTYPE_IC[t]} تبرعات ${DTYPE[t]}`,num(l.length),t==='meat'?'#dc2626':t==='other'?'#0ea5e9':'#7c3aed',`استفادت منها ${num(sum(l,x=>x.beneficiaries))} أسرة`):''}).join('')}</div>${inKindList(ik)}</div>`:''}
@@ -909,8 +915,8 @@ function requestCard(f,d){
    (لا تدخل في إحصائيات الإدارة ولا تغطية الأسر إلا بعد تسجيلها) */
 const selfPending=r=>r.rtype==='donation'&&!r.reg&&(!r.done||r.reg===false);
 function selfDons(uid){
-  return S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don&&(r.don.type||'money')==='money').map(r=>({
-    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:'',otherText:'',
+  return S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don&&((r.don.type||'money')==='money'||+r.don.amount>0)).map(r=>({
+    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:'',otherText:(r.don.type||'money')==='money'?'':(r.don.type==='other'&&r.don.otherType?r.don.otherType:DTYPE[r.don.type]||''),
     amount:+r.don.amount||0,delivered:+r.don.amount||0,date:r.don.date||r.date,kind:r.don.kind||'',arrival:'',deliveryMethod:'',notes:r.text||''}));
 }
 /* ===== صدقات الكافل الدورية (يضيفها بنفسه، أكثر من واحدة، ولا شيء إلزامي) ===== */
