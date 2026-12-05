@@ -734,7 +734,7 @@ function donationTable(list,o={}){
     return `<tr><td>${dateBoth(x.date)}</td>${o.showDonor?`<td>${esc(d?d.name:'—')}</td>`:''}
     <td>${x.familyId?(f?esc(f.name):famMissing):x.beneficiaryName?`${esc(x.beneficiaryName)}<small>مستفيد غير مسجل</small>`:'<span class="muted">لم يُخصص بعد</span>'}</td>
     <td>${catLabel(x)}</td>
-    <td><span class="amt">${money(x.amount)}</span>${x.self?'<small>✍️ أضفته أنت</small>':del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
+    <td><span class="amt">${money(x.amount)}</span>${x.self?`<small>✍️ أضفته أنت${isOwner()?'':` · <a href="#" style="color:var(--bad)" onclick="deleteSelfDon('${x.id}');return false">🗑 حذف</a>`}</small>`:del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
     <td>${KIND[x.kind]||'—'}</td>
     <td>${METHOD[x.arrival]||'—'}${x.arrivalMediator?`<small>وسيط: ${esc(x.arrivalMediator)}</small>`:''}${o.showDonor&&x.receivedBy?`<small>استلمها: ${esc((adminById(x.receivedBy)||{}).name||'—')}</small>`:''}${x.attach?`<small>${attachBtn(x.attach)}</small>`:''}</td>
     <td>${x.familyId||x.beneficiaryName?(DELIV[x.deliveryMethod]||'—'):'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td>
@@ -925,9 +925,22 @@ function selfCat(x){
   if(/كهرب/.test(t))return 'electricity';
   return x.type&&x.type!=='money'?'other':'';
 }
+/* اسم المستفيد غير المسجل في تبرع الكافل (ومن السجلات القديمة: «صدقة دورية: … — الاسم») */
+function selfBenef(r){
+  if(r.don&&r.don.benef)return r.don.benef;
+  const m=/^صدقة دورية:.*? — (.+)$/.exec(r.text||'');return m?m[1].trim():'';
+}
+const selfTitle=r=>(r.don&&r.don.title)||((/^صدقة دورية:\s*(.*?)(?: — |$)/.exec(r.text||'')||[])[1]||'').trim();
+/* حذف تبرع أضافه الكافل بنفسه (وإن كان من صدقة دورية يعود موعدها غير مؤدّى) */
+function deleteSelfDon(id){
+  const r=S.requests.find(x=>x.id===id);if(!r||!confirm('حذف هذا التبرع من سجلك؟'))return;
+  const pl=r.don&&r.don.planId&&S.requests.find(x=>x.id===r.don.planId);
+  if(pl&&Array.isArray(pl.paid)){const i=pl.paid.lastIndexOf(r.don.due);if(i>=0)pl.paid.splice(i,1)}
+  S.requests=S.requests.filter(x=>x.id!==id);save();render();toast('تم الحذف');
+}
 function selfDons(uid){
   return S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don&&((r.don.type||'money')==='money'||+r.don.amount>0)).map(r=>({
-    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:selfCat(r.don),otherText:(r.don.type||'money')==='money'?'':(r.don.type==='other'&&r.don.otherType?r.don.otherType:DTYPE[r.don.type]||''),
+    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:r.familyId?'':selfBenef(r),needId:'',category:selfCat(r.don),otherText:selfTitle(r)?selfTitle(r):(r.don.type||'money')==='money'?'':(r.don.type==='other'&&r.don.otherType?r.don.otherType:DTYPE[r.don.type]||''),
     amount:+r.don.amount||0,delivered:+r.don.amount||0,date:r.don.date||r.date,kind:r.don.kind||'',arrival:'',deliveryMethod:'',notes:r.text||''}));
 }
 /* ===== صدقات الكافل الدورية (يضيفها بنفسه، أكثر من واحدة، ولا شيء إلزامي) ===== */
@@ -979,8 +992,8 @@ function deleteMyPlan(id){if(!confirm('حذف هذه الصدقة الدورية
 function payMyPlan(id){
   const r=S.requests.find(x=>x.id===id),who=myUid();if(!r||!who)return;const p=r.plan||{},nx=myPlanDue(r);if(!nx)return;
   r.paid=[...(r.paid||[]),nx];
-  S.requests.push({id:uid('r'),rtype:'donation',donorId:who,familyId:p.familyId||'',text:`صدقة دورية: ${p.title||''}${p.benef?` — ${p.benef}`:''}`.trim(),pref:'',date:todayISO(),done:false,read:false,
-    don:{type:'money',otherType:'',amount:+p.amount||0,kind:'',date:todayISO()}});
+  S.requests.push({id:uid('r'),rtype:'donation',donorId:who,familyId:p.familyId||'',text:'',pref:'',date:todayISO(),done:false,read:false,
+    don:{type:'money',otherType:'',amount:+p.amount||0,kind:'',date:todayISO(),benef:p.familyId?'':(p.benef||''),title:p.title||'',planId:r.id,due:nx}});
   save();render();toast('تقبّل الله منك 🌱');
 }
 function donorDonModal(){
@@ -1009,7 +1022,7 @@ function myReportsCard(d){
   const l=S.requests.filter(r=>r.rtype==='donation'&&r.donorId===d.id).sort((a,b)=>dd(b).localeCompare(dd(a)));
   if(!l.length)return '';
   return `<div class="card"><h3>تبرعات أضفتها <span class="muted sm">(${num(l.length)})</span></h3><p class="muted sm">تُحسب مباشرة في سجلك وإحصائياتك وسلسلة صدقاتك، وتصل للإدارة لتسجيلها للأسرة.</p>
-    <div class="rep-list">${l.map(r=>{const f=famById(r.familyId);return `<div class="rep-it"><div class="rep-r"><b>${donDesc(r.don||{})}</b><span>${gDate(dd(r))} — ${hDate(dd(r))}${f?` · ${esc(f.name)}`:''}</span></div>${r.text?`<small>${esc(r.text)}</small>`:''}</div>`}).join('')}</div></div>`;
+    <div class="rep-list">${l.map(r=>{const f=famById(r.familyId);return `<div class="rep-it"><div class="rep-r"><b>${donDesc(r.don||{})}${selfTitle(r)?` · ${esc(selfTitle(r))}`:''}</b><span>${gDate(dd(r))} — ${hDate(dd(r))}${f?` · ${esc(f.name)}`:selfBenef(r)?` · ${esc(selfBenef(r))}`:''} <button class="icon-btn" style="width:26px;height:26px;font-size:.8rem" title="حذف" onclick="deleteSelfDon('${r.id}')">🗑</button></span></div>${r.text&&!/^صدقة دورية:/.test(r.text)?`<small>${esc(r.text)}</small>`:''}</div>`}).join('')}</div></div>`;
 }
 
 /* ================= سلسلة صدقاتي والتقويم =================
