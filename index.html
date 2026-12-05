@@ -240,7 +240,7 @@ input.blk-h,textarea.blk-p,textarea.blk-note{width:100%}
 tr.clk{cursor:pointer}tr.clk:hover td{background:#f8fafc}
 
 /* charts */
-.bars{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding-bottom:4px}
+.bars{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding-bottom:4px}
 .bar-col{flex:1;min-width:48px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .bar-val{font-size:.72rem;font-weight:700;color:#334155;min-height:1.2em;white-space:nowrap}
 .bar-track{height:170px;width:100%;display:flex;align-items:flex-end;justify-content:center}
@@ -698,7 +698,7 @@ function famBadges(f){
 }
 function barChart(data){
   const max=Math.max(1,...data.map(d=>d.v)),cm=curMK();
-  return `<div class="bars">${data.map(d=>{const l=monthLabel(d.k);return `<div class="bar-col${d.k===cm?' cur':''}" title="${l.g} — ${l.h}: ${money(d.v)}"><span class="bar-val">${d.v?num(Math.round(d.v)):''}</span><div class="bar-track"><div class="bar-fill" style="height:${d.v/max*100}%"></div></div><span class="bar-g">${l.g}</span><span class="bar-h">${l.h}</span></div>`}).join('')}</div>`;
+  return `<div class="bars">${data.map(d=>{const l=monthLabel(d.k);return `<div class="bar-col${d.k===cm?' cur':''}" title="${l.g} — ${l.h}: ${money(d.v)}"><span class="bar-val">${d.v?num(Math.round(d.v)):''}</span><div class="bar-track"><div class="bar-fill" style="height:${d.v/max*100}%"></div></div><span class="bar-g">${l.g.replace(/\s+(\d{4})$/,'<br>$1')}</span><span class="bar-h">${l.h}</span></div>`}).join('')}</div>`;
 }
 function donut(map){
   const ent=Object.entries(map).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),tot=ent.reduce((s,e)=>s+e[1],0);
@@ -914,9 +914,19 @@ function requestCard(f,d){
 /* تبرعات أضافها الكافل بنفسه ولم تسجّلها الإدارة بعد: تُحسب فوراً في سجله وإحصائياته وسلسلته
    (لا تدخل في إحصائيات الإدارة ولا تغطية الأسر إلا بعد تسجيلها) */
 const selfPending=r=>r.rtype==='donation'&&!r.reg&&(!r.done||r.reg===false);
+/* بند تبرع الكافل: ما اختاره، أو يُستنتج من نوعه (سلة غذائية ← مواد غذائية…) */
+function selfCat(x){
+  if(x.category&&CATS[x.category])return x.category;
+  const t=(x.otherType||'')+' '+(x.type||'');
+  if(/غذا|طعام|سلة|meat|لحم/.test(t))return 'food';
+  if(/كسو|ملابس/.test(t))return 'clothes';
+  if(/إيجار|ايجار/.test(t))return 'rent';
+  if(/كهرب/.test(t))return 'electricity';
+  return x.type&&x.type!=='money'?'other':'';
+}
 function selfDons(uid){
   return S.requests.filter(r=>r.donorId===uid&&selfPending(r)&&r.don&&((r.don.type||'money')==='money'||+r.don.amount>0)).map(r=>({
-    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:'',otherText:(r.don.type||'money')==='money'?'':(r.don.type==='other'&&r.don.otherType?r.don.otherType:DTYPE[r.don.type]||''),
+    id:r.id,self:true,type:'money',donorId:uid,familyId:r.familyId||'',beneficiaryName:'',needId:'',category:selfCat(r.don),otherText:(r.don.type||'money')==='money'?'':(r.don.type==='other'&&r.don.otherType?r.don.otherType:DTYPE[r.don.type]||''),
     amount:+r.don.amount||0,delivered:+r.don.amount||0,date:r.don.date||r.date,kind:r.don.kind||'',arrival:'',deliveryMethod:'',notes:r.text||''}));
 }
 /* ===== صدقات الكافل الدورية (يضيفها بنفسه، أكثر من واحدة، ولا شيء إلزامي) ===== */
@@ -977,6 +987,7 @@ function donorDonModal(){
   openModal(`<h3>إضافة تبرع</h3><p class="muted sm" style="margin-bottom:12px">سجّل تبرعك هنا، فيُحسب في سجلك مباشرة ويصل للإدارة.</p>
   <form class="form" onsubmit="return saveDonorDon(event)">
     <div class="row2">${field('نوع التبرع',selectHtml('dtype',DTYPE,'money','onchange="this.form.querySelector(\'#ddOther\').hidden=this.value!==\'other\'"'))}${field('صدقة أو زكاة',selectHtml('kind',{'':'— لم يُحدد —',...KIND},''))}</div>
+    ${field('البند',selectHtml('category',{'':'— لم يُحدد —',...Object.fromEntries(Object.entries(CATS).filter(([k])=>k!=='other'))},''))}
     <div id="ddOther" hidden>${field('اذكر نوع التبرع','<input name="otherType" class="inp" placeholder="مثال: كسوة، سلة غذائية، أجهزة">')}</div>
     <div class="row2">${field('القيمة (ر.س)','<input name="amount" type="number" min="0" step="any" class="inp">')}${field('الأسرة المستفيدة',`<select name="familyId" class="inp">${fOpt}</select>`)}</div>
     ${field('تاريخ التبرع',cdate(`name="date" class="inp" max="${todayISO()}"`,todayISO()))}
@@ -986,7 +997,7 @@ function donorDonModal(){
 }
 function saveDonorDon(e){
   e.preventDefault();const d=me();if(!d)return false;const v=Object.fromEntries(new FormData(e.target));
-  const don={type:v.dtype||'money',otherType:v.dtype==='other'?(v.otherType||'').trim():'',amount:+v.amount||0,kind:v.kind||'',date:v.date||todayISO()};
+  const don={type:v.dtype||'money',otherType:v.dtype==='other'?(v.otherType||'').trim():'',amount:+v.amount||0,kind:v.kind||'',date:v.date||todayISO(),category:CATS[v.category]?v.category:''};
   S.requests.push({id:uid('r'),rtype:'donation',donorId:d.id,familyId:v.familyId||'',text:(v.notes||'').trim(),pref:'',date:todayISO(),done:false,read:false,don});
   logEvent(d.id,'request',v.familyId||'');
   save();closeModal();toast('تم إرسال تبرعك للإدارة ✓ جزاك الله خيراً');render();return false;
