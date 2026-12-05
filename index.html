@@ -734,7 +734,7 @@ function donationTable(list,o={}){
     return `<tr><td>${dateBoth(x.date)}</td>${o.showDonor?`<td>${esc(d?d.name:'—')}</td>`:''}
     <td>${x.familyId?(f?esc(f.name):famMissing):x.beneficiaryName?`${esc(x.beneficiaryName)}<small>مستفيد غير مسجل</small>`:'<span class="muted">لم يُخصص بعد</span>'}</td>
     <td>${catLabel(x)}</td>
-    <td><span class="amt">${money(x.amount)}</span>${x.self?`<small>✍️ أضفته أنت${isOwner()?'':` · <a href="#" style="color:var(--bad)" onclick="deleteSelfDon('${x.id}');return false">🗑 حذف</a>`}</small>`:del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
+    <td><span class="amt">${money(x.amount)}</span>${x.self?(isOwner()?'':`<small><a href="#" style="color:var(--bad)" onclick="deleteSelfDon('${x.id}');return false">حذف</a></small>`):del(x)!==+x.amount?`<small>وصل للأسرة ${money(del(x))}</small>`:''}</td>
     <td>${KIND[x.kind]||'—'}</td>
     <td>${METHOD[x.arrival]||'—'}${x.arrivalMediator?`<small>وسيط: ${esc(x.arrivalMediator)}</small>`:''}${o.showDonor&&x.receivedBy?`<small>استلمها: ${esc((adminById(x.receivedBy)||{}).name||'—')}</small>`:''}${x.attach?`<small>${attachBtn(x.attach)}</small>`:''}</td>
     <td>${x.familyId||x.beneficiaryName?(DELIV[x.deliveryMethod]||'—'):'—'}${x.deliveryMediator?`<small>وسيط: ${esc(x.deliveryMediator)}</small>`:''}</td>
@@ -1022,7 +1022,7 @@ function myReportsCard(d){
   const l=S.requests.filter(r=>r.rtype==='donation'&&r.donorId===d.id).sort((a,b)=>dd(b).localeCompare(dd(a)));
   if(!l.length)return '';
   return `<div class="card"><h3>تبرعات أضفتها <span class="muted sm">(${num(l.length)})</span></h3><p class="muted sm">تُحسب مباشرة في سجلك وإحصائياتك وسلسلة صدقاتك، وتصل للإدارة لتسجيلها للأسرة.</p>
-    <div class="rep-list">${l.map(r=>{const f=famById(r.familyId);return `<div class="rep-it"><div class="rep-r"><b>${donDesc(r.don||{})}${selfTitle(r)?` · ${esc(selfTitle(r))}`:''}</b><span>${gDate(dd(r))} — ${hDate(dd(r))}${f?` · ${esc(f.name)}`:selfBenef(r)?` · ${esc(selfBenef(r))}`:''} <button class="icon-btn" style="width:26px;height:26px;font-size:.8rem" title="حذف" onclick="deleteSelfDon('${r.id}')">🗑</button></span></div>${r.text&&!/^صدقة دورية:/.test(r.text)?`<small>${esc(r.text)}</small>`:''}</div>`}).join('')}</div></div>`;
+    <div class="rep-list">${l.map(r=>{const f=famById(r.familyId);return `<div class="rep-it"><div class="rep-r"><b>${donDesc(r.don||{})}${selfTitle(r)?` · ${esc(selfTitle(r))}`:''}</b><span>${gDate(dd(r))} — ${hDate(dd(r))}${f?` · ${esc(f.name)}`:selfBenef(r)?` · ${esc(selfBenef(r))}`:''} <a href="#" style="color:var(--bad);margin-inline-start:6px" onclick="deleteSelfDon('${r.id}');return false">حذف</a></span></div>${r.text&&!/^صدقة دورية:/.test(r.text)?`<small>${esc(r.text)}</small>`:''}</div>`}).join('')}</div></div>`;
 }
 
 /* ================= سلسلة صدقاتي والتقويم =================
